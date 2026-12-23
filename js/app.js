@@ -333,7 +333,7 @@ document.addEventListener('focusin', event => {
 function note(text, bad) {
   const line = $(SECTION[top()]).querySelector('[data-note]');
   if (!line) return;
-  line.textContent = text || (top() === 'home' ? 'Play chips only' : '');
+  line.textContent = text || (top() === 'home' ? 'Play chips only · build 2' : '');
   line.classList.toggle('bad', !!bad);
 }
 
@@ -348,7 +348,7 @@ function render() {
     $('returnButton').classList.toggle('hidden', !seated);
     $('returnButton').textContent = session ? 'Return to table' : 'Back to my table';
     const line = $('home').querySelector('[data-note]');
-    if (line.textContent === (seated ? 'Play chips only' : '')) line.textContent = seated ? '' : 'Play chips only';
+    if (line.textContent === (seated ? 'Play chips only · build 2' : '')) line.textContent = seated ? '' : 'Play chips only · build 2';
   }
   if (name === 'menu') $('menuCode').textContent = tableCode() ? 'Table ' + tableCode() : '';
   if (name === 'code') $('bigCode').textContent = session?.code || '';
@@ -919,3 +919,5 @@ if (history.state?.d > 0) {
   welcome();
 }
 setTimeout(loadScene, 0);
+
+window.bootDone?.();
