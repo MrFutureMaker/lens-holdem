@@ -13,7 +13,7 @@
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/addons/"}}</script>
 </head>
 <body>
-  <div id="boot" style="position:fixed;inset:0;z-index:99;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;color:#fff;font:bold 34px sans-serif;pointer-events:none"><div>Lens Hold'em</div><div id="bootmsg" style="font-size:26px">Loading, build 5</div></div>
+  <div id="boot" style="position:fixed;inset:0;z-index:99;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;color:#fff;font:bold 34px sans-serif;pointer-events:none"><div>Lens Hold'em</div><div id="bootmsg" style="font-size:26px">Loading, build 5.1</div></div>
   <div id="booterr" style="position:fixed;left:0;right:0;bottom:0;z-index:100;display:none;padding:6px;text-align:center;color:#fff;background:#700;font:bold 18px sans-serif;pointer-events:none"></div>
   <script>
   (function () {
@@ -30,7 +30,7 @@
     };
     addEventListener('error', function (e) { var t = e.target; show('Error: ' + (e.message || (t && t.src ? 'could not load ' + t.src.split('/').pop() : 'load failed'))); }, true);
     addEventListener('unhandledrejection', function (e) { show('Error: ' + ((e.reason && e.reason.message) || e.reason)); });
-    setTimeout(function () { if (!window.booted && msg.textContent.indexOf('Loading') === 0) msg.textContent = 'Still loading, build 5'; }, 8000);
+    setTimeout(function () { if (!window.booted && msg.textContent.indexOf('Loading') === 0) msg.textContent = 'Still loading, build 5.1'; }, 8000);
   })();
   </script>
   <canvas id="gl" width="600" height="600" class="hidden"></canvas>
@@ -43,7 +43,7 @@
     <button data-do="practice">Practice</button>
     <button data-do="avatar">My avatar</button>
     <button data-do="settings">Settings</button>
-    <p class="note" data-note>Play chips only · build 5</p>
+    <p class="note" data-note>Play chips only · build 5.1</p>
   </section>
 
   <section id="friends" class="screen menu hidden">
@@ -102,6 +102,7 @@
     <button data-do="speed" id="speedButton">Hand speed: Normal</button>
     <button data-do="hints" id="hintsButton">Hints: On</button>
     <button data-do="sound" id="soundButton">Sound: On</button>
+    <button id="handTestButton">Hand test</button>
     <button data-do="head" id="headButton">Head look: On</button>
     <button data-do="recenter">Recenter view</button>
     <button data-do="voiceScreen" id="voiceSettings">Voice: Off</button>
@@ -179,6 +180,7 @@
   <!-- shows whenever the microphone is on -->
   <div id="ear" class="hidden" role="img" aria-label="Microphone is on"><i></i>Mic</div>
 
+  <script src="js/handtest.js"></script>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>
