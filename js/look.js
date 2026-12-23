@@ -1,7 +1,13 @@
 // Head look. Turns device orientation (or a right-button drag on desktop) into yaw and pitch from centre.
 // yaw > 0 looks left, pitch > 0 looks up (radians), the same way scene.look() reads them.
 const DEG = Math.PI / 180;
-const MAX_YAW = 70 * DEG, MAX_UP = 20 * DEG, MAX_DOWN = 35 * DEG;
+// The view never goes far off the table: these are the most it can turn.
+const MAX_YAW = 16 * DEG, MAX_UP = 5 * DEG, MAX_DOWN = 8 * DEG;
+// Small head movements and sensor jitter inside this zone do not move the table at all.
+const DEAD_YAW = 5 * DEG, DEAD_PITCH = 4 * DEG;
+// Looking well away for this long means "I turned round": the table comes back in front.
+const AWAY = 45 * DEG, AWAY_MS = 1500;
+const past = (v, dead) => Math.sign(v) * Math.max(0, Math.abs(v) - dead);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -15,14 +21,14 @@ function heading(alpha, beta, gamma) {
 }
 
 export function createLook(onChange) {
-  let enabled = true, allowed = false, listening = false, base = null, frame = 0, last = 0;
+  let enabled = true, allowed = false, listening = false, base = null, frame = 0, last = 0, soft = null, away = 0;
   const head = { yaw: 0, pitch: 0 }, drag = { yaw: 0, pitch: 0 }, cur = { yaw: 0, pitch: 0 };
 
   function tick(now) {
-    const k = 1 - Math.exp(-Math.min(0.1, (now - last) / 1000) * 12);
+    const k = 1 - Math.exp(-Math.min(0.1, (now - last) / 1000) * 7);
     last = now;
-    const yaw = enabled ? clamp(head.yaw + drag.yaw, -MAX_YAW, MAX_YAW) : 0;
-    const pitch = enabled ? clamp(head.pitch + drag.pitch, -MAX_DOWN, MAX_UP) : 0;
+    const yaw = enabled ? clamp(past(head.yaw, DEAD_YAW) + drag.yaw, -MAX_YAW, MAX_YAW) : 0;
+    const pitch = enabled ? clamp(past(head.pitch, DEAD_PITCH) + drag.pitch, -MAX_DOWN, MAX_UP) : 0;
     cur.yaw += (yaw - cur.yaw) * k;
     cur.pitch += (pitch - cur.pitch) * k;
     const done = Math.abs(yaw - cur.yaw) < 0.0008 && Math.abs(pitch - cur.pitch) < 0.0008;
@@ -38,9 +44,20 @@ export function createLook(onChange) {
   function orient(e) {
     if (!enabled || e.beta === null || e.beta === undefined) return;
     const h = heading(e.alpha || 0, e.beta, e.gamma || 0);
-    if (!base) base = h;
-    head.yaw = wrap(h.yaw - base.yaw);
-    head.pitch = h.pitch - base.pitch;
+    // The compass shakes a little, so smooth it: gently when nearly still, quickly on a real turn.
+    if (!soft) soft = { ...h };
+    const dy = wrap(h.yaw - soft.yaw), dp = h.pitch - soft.pitch;
+    const a = clamp(Math.hypot(dy, dp) / (8 * DEG), 0.12, 1);
+    soft.yaw = wrap(soft.yaw + dy * a);
+    soft.pitch += dp * a;
+    if (!base) base = { ...soft };
+    head.yaw = wrap(soft.yaw - base.yaw);
+    head.pitch = soft.pitch - base.pitch;
+    const now = performance.now();
+    if (Math.abs(head.yaw) > AWAY || Math.abs(head.pitch) > AWAY) {
+      if (!away) away = now;
+      else if (now - away > AWAY_MS) { base = { ...soft }; head.yaw = head.pitch = 0; away = 0; }
+    } else away = 0;
     kick();
   }
 
@@ -82,13 +99,13 @@ export function createLook(onChange) {
       return true;
     },
     recenter() {
-      base = null;
+      base = soft = null;
       head.yaw = head.pitch = drag.yaw = drag.pitch = 0;
       kick();
     },
     setEnabled(b) {
       enabled = !!b;
-      if (enabled) base = null;
+      if (enabled) base = soft = null;
       listen();
       head.yaw = head.pitch = drag.yaw = drag.pitch = 0;
       kick();
