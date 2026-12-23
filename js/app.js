@@ -27,7 +27,7 @@ function load() {
 }
 const saved = load();
 const prefs = {
-  sound: saved.sound !== false, head: saved.head !== false,
+  sound: saved.sound !== false, head: saved.headOptIn === true, headOptIn: saved.headOptIn === true,
   controls: saved.controls === 'buttons' ? 'buttons' : 'hands',
   speed: saved.speed in SPEEDS ? saved.speed : 'normal', hints: saved.hints !== false,
   signals: saved.signals !== false,          // nod and shake; voice is never turned on by itself
@@ -634,7 +634,7 @@ document.addEventListener('focusin', event => {
 function note(text, bad) {
   const line = $(SECTION[top()]).querySelector('[data-note]');
   if (!line) return;
-  line.textContent = text || (top() === 'home' ? 'Play chips only · build 4' : '');
+  line.textContent = text || (top() === 'home' ? 'Play chips only · build 5' : '');
   line.classList.toggle('bad', !!bad);
 }
 
@@ -649,7 +649,7 @@ function render() {
     $('returnButton').classList.toggle('hidden', !seated);
     $('returnButton').textContent = session ? 'Return to table' : 'Back to my table';
     const line = $('home').querySelector('[data-note]');
-    if (line.textContent === (seated ? 'Play chips only · build 4' : '')) line.textContent = seated ? '' : 'Play chips only · build 4';
+    if (line.textContent === (seated ? 'Play chips only · build 5' : '')) line.textContent = seated ? '' : 'Play chips only · build 5';
   }
   if (name === 'menu') drawMenu();
   if (name === 'voice' || name === 'tvoice') drawVoice();
@@ -1034,6 +1034,7 @@ const DO = {
   sound: () => { prefs.sound = !prefs.sound; sound.setEnabled(prefs.sound); persist(); render(); },
   head: () => {
     prefs.head = !prefs.head;
+    prefs.headOptIn = prefs.head;
     persist();
     render();
     note('');
