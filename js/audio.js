@@ -225,5 +225,11 @@ export const audio = {
   ambient(on) {
     wantRoom = !!on;
     syncRoom();
+  },
+
+  // Is the dealer or a puppet talking right now? The microphone does not listen then, since the dealer says
+  // the very words it waits for ("Check", "Fold"). The room loop and the small effects do not count.
+  speaking() {
+    return !!ctx && enabled && !document.hidden && (mouth.length > 0 || voice !== null);
   }
 };

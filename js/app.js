@@ -7,9 +7,11 @@ const { $ } = ui;
 const STORE = 'lens-holdem-3d';
 const SECTION = {
   home: 'home', friends: 'friends', size: 'size', code: 'code', join: 'joinScreen', avatar: 'avatar', settings: 'settings',
-  table: 'table', raise: 'table', menu: 'menu', emotes: 'emotes', gone: 'gone'
+  table: 'table', raise: 'table', menu: 'menu', emotes: 'emotes', gone: 'gone',
+  voice: 'voice', tvoice: 'voice'          // the voice page, from Settings or from the table menu
 };
-const AT_TABLE = new Set(['table', 'raise', 'menu', 'emotes', 'gone']);
+const AT_TABLE = new Set(['table', 'raise', 'menu', 'emotes', 'gone', 'tvoice']);
+const PINCH_GUARD = 450;   // a question must be up this long before a yes counts
 const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 const SPEEDS = { slow: 0.7, normal: 1, fast: 1.45 };      // hand speed: how much a drag counts for
 const WARN_MS = 10000;     // the warning sound, when this much of your turn is left
@@ -28,6 +30,7 @@ const prefs = {
   sound: saved.sound !== false, head: saved.head !== false,
   controls: saved.controls === 'buttons' ? 'buttons' : 'hands',
   speed: saved.speed in SPEEDS ? saved.speed : 'normal', hints: saved.hints !== false,
+  signals: saved.signals !== false,          // nod and shake; voice is never turned on by itself
   seats: saved.seats === 9 ? 9 : 6           // the table size chosen last
 };
 const firstRun = !saved.avatar;
@@ -189,7 +192,7 @@ function syncHands() {
     hands.setHints(prefs.hints);
     hands.setEnabled(wantHands() && AT_TABLE.has(name));
     if (view) hands.setView(view);
-    hands.setActive(name === 'table' && !document.hidden && hands.ready());
+    hands.setActive(name === 'table' && !ask && !document.hidden && hands.ready()); // a question takes the keys
   });
 }
 
@@ -219,6 +222,300 @@ function syncAmbient() {
   ambient = want;
   sound.ambient(want);
 }
+
+// ---------- voice, "Say it" and head signals ----------
+// All optional: with voice off, or without these files, the game plays as it did before.
+
+let voice = null;           // js/voice.js: the listener
+let parse = null;           // and its reading of dictated words
+let onDevice = false;       // the browser can recognise speech by itself, so nothing needs teaching
+let signals = null;         // js/signals.js: nod and shake
+let teaching = null;        // {say, index, total, why}: the word being taught
+let voiceWhy = '';          // why voice stopped, or what it wants
+let ask = null;             // {kind: 'fold'|'allin'|'raise', to, at}: a yes or no question on the table
+let handsAsked = null;      // the question your paws had up, last time we looked
+let headSensor = false;     // head movement was allowed
+let sayNote = null;         // {text, until}: shown in the table menu
+let typed = 0;              // letters in "Say it" a moment ago
+
+import('./voice.js')
+  .then(m => {
+    parse = m.parseCommand;
+    voice = m.createVoice({
+      isBusy: () => !!audio?.speaking?.(),     // never listen to the dealer or the puppets
+      onCommand: command,
+      onState: voiceChanged,
+      onHeard: heardSomething
+    });
+    m.onDeviceSpeech().then(found => { onDevice = !!found; });
+    render();
+  })
+  .catch(error => console.warn('No voice:', error.message));
+
+import('./signals.js')
+  .then(m => { signals = m.createSignals({ onSignal: command }); })
+  .catch(error => console.warn('No head signals:', error.message));
+
+const voiceOn = () => !!voice && !['off', 'denied', 'unavailable'].includes(voice.state);
+const atVoice = () => top() === 'voice' || top() === 'tvoice';
+
+function voiceChanged(state, why) {
+  if (why) voiceWhy = why;
+  const ear = $('ear');
+  ear.classList.toggle('hidden', !voiceOn());
+  ear.dataset.state = state;
+  if (!voiceOn()) teaching = null;
+  if (state === 'off' && why && AT_TABLE.has(top())) tell('Voice stopped: turn it on in the menu');
+  if (atVoice() || top() === 'settings' || top() === 'menu') render();
+}
+
+// A sound that was not understood: worth saying only when you were probably talking to the table.
+function heardSomething(heard) {
+  if (heard.cmd || top() !== 'table' || !(ask || live())) return;
+  if (heard.reason === 'not taught') return tell('Teach your voice first: Settings, Voice');
+  if (heard.text || heard.reason === 'not close enough' || heard.reason === 'two words too alike') tell("Didn't catch that");
+}
+
+// From a key press: a browser opens a microphone only from one. Never on its own, and never again after a no
+// until the button is pressed again.
+function voiceStart() {
+  voiceWhy = '';
+  if (!onDevice && !voice.taught) return teach();      // the first time, teach it your voice right away
+  voice.start().then(() => render());
+}
+
+function teach() {
+  teaching = { say: '' };
+  voice.teach({
+    onPrompt: (p, last) => {
+      if (!atVoice()) return voice.cancelTeach();       // you left while the microphone was opening
+      teaching = { ...p, why: last && !last.ok ? last.reason : '' };
+      render();
+    },
+    onDone: ({ saved }) => {
+      teaching = null;
+      voiceWhy = saved ? 'Done. At the table, say a move.' : 'Done, but it could not be saved.';
+      render();
+      focusDefault();
+    }
+  }).then(ok => { if (!ok) teaching = null; render(); });
+  render();
+}
+
+function voiceWords() {
+  const state = voice?.state || 'off';
+  if (!voice) return 'Voice is not available here.';
+  if (state === 'denied') return 'The microphone was not allowed. "Say it" in the table menu still works.';
+  if (state === 'unavailable') {
+    return 'No microphone here. It works only on your own glasses in Developer Mode. "Say it" in the table menu works for everyone.';
+  }
+  if (state === 'asking') return 'Allow the microphone…';
+  if (voiceOn()) return voiceWhy || 'Listening. At the table, say a move.';
+  return 'At the table say check, call, raise, fold, all in, show, muck, yes or no. It is worked out on the glasses: nothing is recorded or sent.';
+}
+
+function drawVoice() {
+  const word = $('voiceWord'), asking = !!teaching?.say;
+  word.classList.toggle('hidden', !asking);
+  $('voiceText').classList.toggle('hidden', asking);
+  if (asking) {
+    const small = document.createElement('small');
+    small.textContent = `${teaching.index + 1} of ${teaching.total}${teaching.why ? ' · ' + teaching.why : ''}`;
+    word.replaceChildren(`Say: ${teaching.say}`, small);
+  } else $('voiceText').textContent = voiceWords();
+  $('voiceButton').textContent = voiceOn() ? 'Turn off voice' : 'Turn on voice';
+  $('teachButton').classList.toggle('hidden', !(voiceOn() && voice.engine === 'spotter'));
+  $('teachButton').textContent = teaching ? 'Stop teaching' : voice?.taught ? 'Teach again' : 'Teach my voice';
+  if (!$('voice').contains(document.activeElement) || !usable(document.activeElement)) focusDefault();
+}
+
+// Writes on the status line at the table, also on your own turn.
+function tell(text) {
+  notice = { text, until: performance.now() + 2500, voice: true };
+  if (AT_TABLE.has(top())) renderTable();
+}
+
+// The yes or no question your paws are asking, if any.
+function handsAsking() {
+  if (ask || top() !== 'table' || !pawsUp()) return null;
+  try {
+    const now = hands.debug();
+    if (now.sel === 'cards' && now.cards === 'askFold') return 'fold';
+    if (now.sel === 'cards' && now.cards === 'askShow') return 'show';
+    if (now.sel === 'chips' && now.chips === 'confirm') return 'allin';
+  } catch (e) { /* no paws, no question */ }
+  return null;
+}
+
+// A pinch, as far as your paws can tell.
+function pinch() {
+  for (const type of ['keydown', 'keyup']) {
+    document.body.dispatchEvent(new KeyboardEvent(type, { key: 'Enter', bubbles: true, cancelable: true }));
+  }
+}
+
+// Nod and shake are only listened for while something is asking for a yes or no.
+function armSignals() {
+  if (!signals) return;
+  const paws = handsAsking();
+  const open = prefs.signals && !document.hidden && (!!ask || top() === 'raise' || !!paws);
+  if (open !== signals.running) {
+    if (open) signals.start();
+    else signals.stop();
+  }
+  if (paws !== handsAsked) {
+    handsAsked = paws;
+    if (paws && prefs.signals && headSensor) tell('Nod twice: yes · shake: no');
+  }
+}
+
+function drawAsk() {
+  $('ask').classList.toggle('hidden', !ask);
+  $('table').classList.toggle('asking', !!ask);
+  if (!ask) return;
+  const chips = view.seats[view.you].chips;
+  $('askText').textContent = ask.kind === 'fold' ? 'Fold?' : ask.kind === 'allin' ? `All in ${chips}?` : `Raise to ${ask.to}?`;
+  const by = ['pinch', prefs.signals && headSensor && 'nod', voiceOn() && 'say yes'].filter(Boolean);
+  const yes = by.length > 1 ? by.slice(0, -1).join(', ') + ' or ' + by[by.length - 1] : by[0];
+  $('askHint').textContent = ask.kind === 'raise' ? '◀ ▶ amount · ▼ no' : `Yes: ${yes} · No: ▼`;
+}
+
+function question(kind, to) {
+  attempt(() => hands?.cancel());
+  notice = null;
+  ask = { kind, to, at: performance.now() };
+  sound.play('click');
+  drawAsk();
+  syncHands();
+  renderTable();
+  focusOn($('askYes'));
+  armSignals();
+}
+
+function closeQuestion() {
+  if (!ask) return;
+  ask = null;
+  drawAsk();
+  syncHands();
+  focusDefault();
+  armSignals();
+}
+
+function answer(yes) {
+  if (!ask) return;
+  if (yes && performance.now() - ask.at < PINCH_GUARD) return;   // the pinch that asked is not the answer
+  const { kind, to } = ask;
+  closeQuestion();
+  if (!yes) return tell('Cancelled');
+  if (!live()) return tell('Too late');
+  const { canRaise, maxTo } = view.options;
+  if (kind === 'fold') play({ type: 'fold' });
+  else if (kind === 'allin') play(canRaise ? { type: 'raise', to: maxTo } : { type: 'call' });
+  else play({ type: 'raise', to });
+}
+
+function play(choice) {
+  attempt(() => hands?.cancel());                 // whatever your paws hold goes back first
+  move(choice).then(done => { if (!done) tell('That did not go through'); });
+}
+
+function showCards() {
+  const me = view.seats[view.you];
+  if (view.phase !== 'done' || !me.cards) return tell('Show is for after the hand');
+  if (me.shown || (view.result?.hand && !me.folded)) return tell('Your cards are already up');
+  Promise.resolve(session.show()).then(done => tell(done === false ? 'That did not go through' : 'Showing your cards'));
+}
+
+// A move from your voice, from "Say it" or from your head: {cmd, amount?, by?}.
+function command(event) {
+  const { cmd, amount } = event;
+  const at = top();
+  if ((at !== 'table' && at !== 'raise') || !view || !session || pop) return;
+
+  if (ask) {                                        // yes and no answer; saying the move again is a yes
+    if (cmd === 'yes' || (cmd === ask.kind && amount === undefined)) return answer(true);
+    if (cmd === 'no') return answer(false);
+    if (cmd === 'raise' && ask.kind === 'raise') {
+      const to = raiseAmount(event);
+      if (to === null) return;
+      ask = { kind: to >= view.options.maxTo ? 'allin' : 'raise', to, at: performance.now() };
+      return drawAsk();
+    }
+    closeQuestion();                                // a different move: drop the question and take that
+  }
+
+  const paws = handsAsking();
+  if (paws) {
+    if (cmd === 'yes' || cmd === paws) return pinch();
+    attempt(() => hands.cancel());
+    if (cmd === 'no') return tell('Cancelled');
+  }
+
+  if (at === 'raise') {                             // the buttons' own amount chooser is up
+    if (cmd === 'yes') return DO.confirm();
+    if (cmd === 'no') return history.back();
+    if ((cmd === 'raise' || cmd === 'allin') && view.options) {
+      const to = cmd === 'allin' ? view.options.maxTo : raiseAmount(event);
+      if (to === null) return;
+      raiseTo = to;
+      return ui.drawRaise(raiseTo, view.options);
+    }
+    return popTo(stack.length - 2, () => command(event));
+  }
+
+  if (cmd === 'yes' || cmd === 'no') return;        // nothing was asked
+  if (cmd === 'show') return showCards();
+  if (cmd === 'muck') return tell(view.phase === 'done' ? 'Your cards stay hidden' : 'To give up the hand, say fold');
+  if (!live()) return tell('Not your turn');
+  const { need, canRaise, maxTo } = view.options;
+  const chips = view.seats[view.you].chips;
+  if (cmd === 'fold') return question('fold');
+  if (cmd === 'check') return need ? tell(`No check: ${need} to call`) : play({ type: 'call' });
+  if (cmd === 'call') {
+    if (!need) return tell('Nothing to call: say check');
+    if (amount !== undefined && amount !== Math.min(need, chips)) return tell(`It is ${Math.min(need, chips)} to call`);
+    return need >= chips ? question('allin') : play({ type: 'call' });
+  }
+  if (cmd === 'allin') return canRaise || need >= chips ? question('allin') : tell('You can only call or fold');
+  if (cmd !== 'raise') return;
+  if (!canRaise) return tell(need ? 'No raise now: call or fold' : 'No raise now');
+  if (amount === undefined) return question(view.options.minTo >= maxTo ? 'allin' : 'raise', view.options.minTo);
+  const to = raiseAmount(event);
+  if (to === null) return;
+  return to >= maxTo ? question('allin') : play({ type: 'raise', to });
+}
+
+// The total a spoken raise means, or null after saying why it cannot be done.
+function raiseAmount({ amount, by }) {
+  if (!view.options || amount === undefined) return null;
+  const { need, minTo, maxTo } = view.options;
+  const to = by ? view.seats[view.you].bet + need + amount : amount;
+  if (to < minTo && to < maxTo) { tell(`Raise to at least ${minTo}`); return null; }
+  return Math.min(to, maxTo);
+}
+
+// "Say it": the glasses' composer fills the box. The words are read here and go nowhere else.
+function readSayIt() {
+  const box = $('sayIt'), text = box.value.trim();
+  box.value = '';
+  typed = 0;
+  if (!text || !parse || top() !== 'menu') return;
+  const event = parse(text);
+  if (!event) {
+    sayNote = { text: 'Not a move. Try "raise to 200".', until: performance.now() + 4000 };
+    return render();
+  }
+  toSeat();
+  command({ ...event, source: 'say' });
+}
+
+$('sayIt').addEventListener('change', readSayIt);
+// The composer hands over the whole text in one go; typing arrives letter by letter and waits for Enter.
+$('sayIt').addEventListener('input', event => {
+  const length = event.target.value.length, whole = length - typed > 2;
+  typed = length;
+  if (whole) setTimeout(readSayIt, 300);
+});
 
 // ---------- moving between screens ----------
 
@@ -268,7 +565,7 @@ function userBack(depth) {
   if (stack.length === 1) return overlay ? goHome() : undefined;
   stack.length = Math.max(1, Math.min(depth + 1, stack.length - 1));
   // leaving the table's entry shows the table menu, drawn over it
-  if (from === 'table' || from === 'emotes') { overlay = 'menu'; delete focusMemory.menu; }
+  if (from === 'table' || from === 'emotes' || from === 'tvoice') { overlay = 'menu'; delete focusMemory.menu; }
   else if (from === 'gone') return goHome();
   else if (from === 'menu') return goHome();
   else if (from === 'code') detach();
@@ -297,10 +594,13 @@ function show() {
     $('actions').classList.toggle('hidden', name === 'raise');
     $('raiser').classList.toggle('hidden', name !== 'raise');
   }
+  if (name !== 'table' && ask) { ask = null; drawAsk(); }          // leaving the table drops the question
+  if (!atVoice() && teaching) { teaching = null; voice?.cancelTeach(); }
   syncScene();
   syncAmbient();
   render();
   focusDefault();
+  armSignals();
 }
 
 function usable(button) {
@@ -314,6 +614,7 @@ function focusOn(button) {
 function focusDefault() {
   const name = top();
   const box = $(SECTION[name]);
+  if (name === 'table' && ask) return focusOn($('askYes'));
   if (name === 'table') {
     if (live() && !pawsUp()) focusOn($('call'));
     else document.activeElement?.blur();
@@ -333,7 +634,7 @@ document.addEventListener('focusin', event => {
 function note(text, bad) {
   const line = $(SECTION[top()]).querySelector('[data-note]');
   if (!line) return;
-  line.textContent = text || (top() === 'home' ? 'Play chips only · build 2' : '');
+  line.textContent = text || (top() === 'home' ? 'Play chips only · build 3' : '');
   line.classList.toggle('bad', !!bad);
 }
 
@@ -348,9 +649,10 @@ function render() {
     $('returnButton').classList.toggle('hidden', !seated);
     $('returnButton').textContent = session ? 'Return to table' : 'Back to my table';
     const line = $('home').querySelector('[data-note]');
-    if (line.textContent === (seated ? 'Play chips only · build 2' : '')) line.textContent = seated ? '' : 'Play chips only · build 2';
+    if (line.textContent === (seated ? 'Play chips only · build 3' : '')) line.textContent = seated ? '' : 'Play chips only · build 3';
   }
-  if (name === 'menu') $('menuCode').textContent = tableCode() ? 'Table ' + tableCode() : '';
+  if (name === 'menu') drawMenu();
+  if (name === 'voice' || name === 'tvoice') drawVoice();
   if (name === 'code') $('bigCode').textContent = session?.code || '';
   if (name === 'settings') {
     $('soundButton').textContent = 'Sound: ' + (prefs.sound ? 'On' : 'Off');
@@ -358,9 +660,17 @@ function render() {
     $('controlsButton').textContent = 'Controls: ' + (prefs.controls === 'hands' ? 'Hands' : 'Buttons');
     $('speedButton').textContent = 'Hand speed: ' + prefs.speed[0].toUpperCase() + prefs.speed.slice(1);
     $('hintsButton').textContent = 'Hints: ' + (prefs.hints ? 'On' : 'Off');
+    $('voiceSettings').textContent = 'Voice: ' + (voiceOn() ? 'On' : 'Off');
+    $('signalsButton').textContent = 'Nod & shake: ' + (prefs.signals ? 'On' : 'Off');
   }
   if (name === 'gone') $('goneText').textContent = 'You lost your seat at this table, maybe from being away too long.';
   if (AT_TABLE.has(name)) renderTable();
+}
+
+function drawMenu() {
+  if (sayNote && sayNote.until < performance.now()) sayNote = null;
+  $('menuCode').textContent = sayNote?.text || (tableCode() ? 'Table ' + tableCode() : '');
+  $('menuVoice').textContent = 'Voice: ' + (voiceOn() ? 'On' : 'Off');
 }
 
 // ---------- joining a table ----------
@@ -424,6 +734,8 @@ function detach() {
   warned = landed = boardCount = myDeadline = 0;
   lastEvent = -1;
   bubbles.clear();
+  ask = handsAsked = sayNote = null;
+  drawAsk();
   attempt(() => hands?.reset());
   ui.resetTable();
   $('net').classList.add('hidden');
@@ -432,17 +744,18 @@ function detach() {
 // The head-motion question must be asked from the Enter press, with no history change until it answers.
 function withHeadLook(then) {
   if (busy || askingLook) return;
-  if (!prefs.head || !look || lookAsked) return then();
+  if ((!prefs.head && !prefs.signals) || !look || lookAsked) return then();
   askingLook = true;
   const mine = job;
   let answer;
   try { answer = look.request(); } catch (e) { answer = false; }
-  note('Allow head movement to look around');
+  note(prefs.head ? 'Allow head movement to look around' : 'Allow head movement for nod and shake');
   const done = allowed => {
     if (mine !== job || !askingLook) return;
     clearTimeout(giveUp);
     askingLook = false;
     lookAsked = true;
+    headSensor = allowed === true;
     note('');
     then(allowed);
   };
@@ -511,7 +824,8 @@ function statusText() {
   const words = ui.statusLine(view, myHandWords(landed), {
     late: mine && timeLeft() > 0 && timeLeft() <= WARN_MS, code: tableCode()
   });
-  if (!notice || mine) return words;
+  if (!notice || (mine && !notice.voice)) return words;
+  if (mine && view.phase !== 'done') return `${words.split('\n')[0]}\n${notice.text}`;   // your turn stays on top
   if (view.phase !== 'done') return notice.text;
   return notice.urgent ? `${notice.text}\n${words.split('\n')[0]}` : words;
 }
@@ -532,10 +846,11 @@ function renderTable() {
   $('pot').textContent = pot && !(pawsUp() && view.phase === 'done') ? 'Pot ' + pot : '';
   landed = shownBoard();
   $('status').textContent = statusText();
-  if (top() === 'menu') $('menuCode').textContent = tableCode() ? 'Table ' + tableCode() : '';
+  if (top() === 'menu') drawMenu();
   ui.drawActions(view, live());
   if (!live() && $('actions').contains(document.activeElement)) document.activeElement.blur();
   if (top() === 'raise' && view.options) ui.drawRaise(raiseTo, view.options);
+  drawAsk();
   tickTable();
 }
 
@@ -581,8 +896,9 @@ function onView(next) {
   // the server deals nothing until the maker of a table sits down: say so again if the first time was lost
   if (view.waitingForHost && session.mode === 'create' && top() === 'table') session.sit?.();
   if (top() === 'raise' && !nowLive && !pop) return popTo(stack.length - 2);
+  if (ask && !nowLive) closeQuestion();               // the turn moved on under the question
   renderTable();
-  if (nowLive && !wasLive && top() === 'table' && !pawsUp()) focusOn($('call'));
+  if (nowLive && !wasLive && top() === 'table' && !pawsUp() && !ask) focusOn($('call'));
 }
 
 // What you just did, in words. If you did nothing, the clock did it for you.
@@ -648,12 +964,19 @@ function move(choice) {
   });
 }
 
+// One step up or down from a raise amount, in bigger steps as it grows.
+function stepped(amount, direction) {
+  const options = view?.options;
+  if (!options) return amount;
+  const big = view.bigBlind;
+  const step = big * (amount >= big * 15 ? 5 : amount >= big * 6 ? 2 : 1);
+  return Math.max(options.minTo, Math.min(options.maxTo, amount + direction * step));
+}
+
 function stepRaise(direction) {
   const options = view?.options;
   if (!options) return;
-  const big = view.bigBlind;
-  const step = big * (raiseTo >= big * 15 ? 5 : raiseTo >= big * 6 ? 2 : 1);
-  const next = Math.max(options.minTo, Math.min(options.maxTo, raiseTo + direction * step));
+  const next = stepped(raiseTo, direction);
   if (next !== raiseTo) sound.play('click');
   raiseTo = next;
   ui.drawRaise(raiseTo, options);
@@ -746,6 +1069,35 @@ const DO = {
   },
   resume: toSeat,
   say: () => push('emotes'),
+  voiceScreen: () => { voiceWhy = ''; push('voice'); },
+  voiceToggle: () => {
+    if (!voice) return note('Voice is still loading', true);
+    if (voiceOn()) voice.stop();
+    else voiceStart();
+    render();
+  },
+  voiceMenu: () => {
+    if (!voice) return;
+    if (voiceOn()) voice.stop();
+    else if (!onDevice && !voice.taught) { push('tvoice'); voiceStart(); }   // teaching needs its page
+    else voiceStart();
+    render();
+  },
+  teach: () => {
+    if (teaching) { teaching = null; voice.cancelTeach(); render(); }
+    else teach();
+  },
+  signals: () => {
+    prefs.signals = !prefs.signals;
+    persist();
+    render();
+    note('');
+    if (!prefs.signals) return armSignals();
+    if (!headSensor) lookAsked = false;
+    withHeadLook(allowed => { if (allowed === false) note('Head movement is not allowed here', true); });
+  },
+  askYes: () => answer(true),
+  askNo: () => answer(false),
   emote: button => {
     session?.emote(Number(button.dataset.i));
     stack[stack.length - 1] = 'table';        // the emotes' entry becomes the table's again
@@ -800,7 +1152,20 @@ function moveFocus(list, step) {
 function arrow(key) {
   const [dx, dy] = ARROWS[key];
   const name = top();
-  const buttons = () => [...$(SECTION[name]).querySelectorAll('button')].filter(usable);
+  const buttons = () => [...$(SECTION[name]).querySelectorAll('button, input')].filter(usable);
+
+  if (name === 'table' && ask) {                    // a question: left and right change a raise, down is no
+    if (key === 'ArrowDown') return answer(false);
+    if (ask.kind === 'raise' || (ask.kind === 'allin' && ask.to !== undefined)) {
+      const to = stepped(ask.to, dx - dy);
+      if (to !== ask.to) {
+        sound.play('click');
+        ask = { kind: to >= view.options.maxTo ? 'allin' : 'raise', to, at: ask.at };
+        drawAsk();
+      }
+    } else if (dx) moveFocus(buttons(), dx);
+    return;
+  }
 
   if (name === 'avatar') {
     if (dy) row = (row + dy + ui.ROWS.length) % ui.ROWS.length;
@@ -825,7 +1190,7 @@ function arrow(key) {
     }
   } else if (name === 'table') {
     if (dx) moveFocus(buttons(), dx);
-  } else if (name === 'settings') {
+  } else if (name === 'settings' || name === 'menu') {
     moveFocus(buttons(), dx || dy * 2);       // two across
   } else {
     moveFocus(buttons(), dx || dy);
@@ -834,6 +1199,11 @@ function arrow(key) {
 
 addEventListener('keydown', event => {
   sound.unlock();
+  // In the "Say it" box: Enter belongs to the composer, and once something is written so do the editing keys.
+  if (event.target.tagName === 'INPUT') {
+    if (event.key === 'Enter') return;
+    if (event.target.value && ['Backspace', 'ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+  }
   const back = event.key === 'Escape' || event.key === 'Backspace';
   if (!back && event.key !== 'Enter' && !ARROWS[event.key]) return;
   event.preventDefault();
@@ -869,6 +1239,7 @@ setInterval(() => {
   if (view && shownBoard() !== landed) changed = true;
   if (changed) renderTable();
   else tickTable();
+  armSignals();                                   // your paws may have put a question up
 }, 66);
 
 document.addEventListener('visibilitychange', () => {
@@ -876,6 +1247,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && overlay === 'menu') goHome();
   syncScene();
   syncAmbient();
+  armSignals();
   if (!document.hidden && AT_TABLE.has(top())) renderTable();
 });
 
@@ -892,7 +1264,10 @@ window.__lens = {
   get view() { return view; },
   get session() { return session; },
   get scene() { return scene; },
-  get hands() { return hands; }
+  get hands() { return hands; },
+  get voice() { return voice; },
+  get signals() { return signals; },
+  get ask() { return ask; }
 };
 
 // The very first time, start by making your puppet. The editor is then the first page of history, not a step

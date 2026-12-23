@@ -48,7 +48,7 @@ h2 { font-size: 36px; }
 #home.seated { gap: 6px; }
 #home.seated h1, #home.seated .note:empty { display: none; }
 #friends, #code, #joinScreen { justify-content: center; gap: 18px; }
-/* six choices, two across */
+/* eight choices, two across */
 #settings { display: grid; grid-template-columns: 1fr 1fr; align-content: center; gap: 16px 14px; padding: 8px 14px; }
 #settings h2, #settings .note { grid-column: 1 / -1; }
 #settings > button { width: 100%; font-size: 24px; }
@@ -212,3 +212,45 @@ h2 { font-size: 36px; }
 }
 .panel button { width: 100%; }
 #goneText { text-align: center; font-size: 26px; }
+
+/* ---------- voice, "Say it" and head signals ---------- */
+/* the table menu, two across so it still fits with "Say it" and Voice */
+.panel.two { display: grid; grid-template-columns: 1fr 1fr; }
+.panel.two .note { grid-column: 1 / -1; }
+.panel.two button { font-size: 24px; }
+/* "Say it" is a text field made to look like the other buttons */
+#sayIt {
+  width: 100%; min-width: 0; min-height: 88px; padding: 0 8px; text-align: center;
+  border: 3px solid #8a6436; border-radius: 18px; background: var(--walnut); color: var(--ivory);
+  font: 700 24px/1.15 system-ui, sans-serif; user-select: text; -webkit-user-select: text;
+}
+#sayIt::placeholder { color: var(--ivory); opacity: 1; }
+#sayIt:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 5px var(--gold); background: var(--emerald); }
+
+#voice h2 { font-size: 34px; }
+#voice .hint { min-height: 100px; display: flex; align-items: center; justify-content: center; }
+#voiceWord { font-size: 46px; font-weight: 800; color: var(--gold); text-align: center; line-height: 1.2; }
+#voiceWord small { display: block; font-size: 22px; font-weight: 600; color: var(--ivory); }
+#voice .note:empty { display: none; }
+
+/* yes or no, along the bottom so the table stays in view */
+#ask {
+  position: absolute; left: 6px; right: 6px; bottom: 6px; z-index: 4; display: flex; align-items: center; gap: 10px;
+  padding: 8px; border: 3px solid var(--walnut); border-radius: 22px; background: rgba(12, 8, 5, .93);
+}
+#ask button { width: 124px; flex: none; }
+.askwords { flex: 1; min-width: 0; text-align: center; }
+#askText { font-size: 30px; font-weight: 800; color: var(--gold); white-space: nowrap; }
+#askHint { font-size: 20px; line-height: 1.2; }
+.hud.asking #actions, .hud.asking #raiser, .hud.asking .hands-hint, .hud.asking .hands-label { display: none; }
+.hud.hands.asking #pot { top: 446px; }   /* the pot stays in view above the question */
+#sayIt:placeholder-shown { caret-color: transparent; }   /* empty, it reads as a button */
+
+#ear {
+  position: absolute; right: 4px; top: 4px; z-index: 6; display: flex; align-items: center; gap: 6px;
+  padding: 1px 10px 1px 8px; border-radius: 14px; background: var(--shade); font-size: 20px; pointer-events: none;
+}
+#ear i { width: 16px; height: 16px; border-radius: 50%; background: var(--emerald); border: 2px solid var(--ivory); }
+#ear[data-state="hearing"] i, #ear[data-state="teaching"] i { background: var(--gold); }
+#ear[data-state="muted"] { opacity: .55; }
+#ear[data-state="muted"] i { background: var(--walnut); }

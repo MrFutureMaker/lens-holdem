@@ -13,7 +13,7 @@
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/addons/"}}</script>
 </head>
 <body>
-  <div id="boot" style="position:fixed;inset:0;z-index:99;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;color:#fff;font:bold 34px sans-serif;pointer-events:none"><div>Lens Hold'em</div><div id="bootmsg" style="font-size:26px">Loading, build 2</div></div>
+  <div id="boot" style="position:fixed;inset:0;z-index:99;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;color:#fff;font:bold 34px sans-serif;pointer-events:none"><div>Lens Hold'em</div><div id="bootmsg" style="font-size:26px">Loading, build 3</div></div>
   <div id="booterr" style="position:fixed;left:0;right:0;bottom:0;z-index:100;display:none;padding:6px;text-align:center;color:#fff;background:#700;font:bold 18px sans-serif;pointer-events:none"></div>
   <script>
   (function () {
@@ -30,7 +30,7 @@
     };
     addEventListener('error', function (e) { var t = e.target; show('Error: ' + (e.message || (t && t.src ? 'could not load ' + t.src.split('/').pop() : 'load failed'))); }, true);
     addEventListener('unhandledrejection', function (e) { show('Error: ' + ((e.reason && e.reason.message) || e.reason)); });
-    setTimeout(function () { if (!window.booted && msg.textContent.indexOf('Loading') === 0) msg.textContent = 'Still loading, build 2'; }, 8000);
+    setTimeout(function () { if (!window.booted && msg.textContent.indexOf('Loading') === 0) msg.textContent = 'Still loading, build 3'; }, 8000);
   })();
   </script>
   <canvas id="gl" width="600" height="600" class="hidden"></canvas>
@@ -43,7 +43,7 @@
     <button data-do="practice">Practice</button>
     <button data-do="avatar">My avatar</button>
     <button data-do="settings">Settings</button>
-    <p class="note" data-note>Play chips only · build 2</p>
+    <p class="note" data-note>Play chips only · build 3</p>
   </section>
 
   <section id="friends" class="screen menu hidden">
@@ -104,6 +104,8 @@
     <button data-do="sound" id="soundButton">Sound: On</button>
     <button data-do="head" id="headButton">Head look: On</button>
     <button data-do="recenter">Recenter view</button>
+    <button data-do="voiceScreen" id="voiceSettings">Voice: Off</button>
+    <button data-do="signals" id="signalsButton">Nod &amp; shake: On</button>
     <p class="note" data-note></p>
   </section>
 
@@ -129,12 +131,21 @@
       <button id="raiseSet" data-do="confirm"></button>
       <div id="more" class="step">›</div>
     </div>
+    <!-- a yes or no question: fold, all in, or how much to raise, asked by voice or "Say it" -->
+    <div id="ask" class="hidden" role="alertdialog" aria-labelledby="askText" aria-describedby="askHint">
+      <button id="askNo" data-do="askNo">No</button>
+      <div class="askwords"><p id="askText"></p><p id="askHint"></p></div>
+      <button id="askYes" data-do="askYes">Yes</button>
+    </div>
   </section>
 
   <section id="menu" class="screen overlay hidden">
-    <div class="panel">
+    <div class="panel two">
       <button data-do="resume">Resume</button>
       <button data-do="say">Say something</button>
+      <!-- "Say it": picking this opens the glasses' writing and dictation panel -->
+      <input id="sayIt" type="text" placeholder="Say it" aria-label="Say a move" autocomplete="off" maxlength="120">
+      <button data-do="voiceMenu" id="menuVoice">Voice: Off</button>
       <button data-do="recenter">Recenter</button>
       <button data-do="leave">Leave table</button>
       <p class="note" id="menuCode"></p>
@@ -153,6 +164,20 @@
       <p class="note" data-note></p>
     </div>
   </section>
+
+  <section id="voice" class="screen overlay hidden">
+    <div class="panel">
+      <h2>Voice</h2>
+      <p id="voiceText" class="hint"></p>
+      <p id="voiceWord" class="hidden"></p>
+      <button data-do="voiceToggle" id="voiceButton">Turn on voice</button>
+      <button data-do="teach" id="teachButton">Teach my voice</button>
+      <p class="note" data-note></p>
+    </div>
+  </section>
+
+  <!-- shows whenever the microphone is on -->
+  <div id="ear" class="hidden" role="img" aria-label="Microphone is on"><i></i>Mic</div>
 
   <script type="module" src="js/app.js"></script>
 </body>
