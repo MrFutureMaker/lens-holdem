@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=600, height=600, initial-scale=1.0, user-scalable=no">
+<meta name="description" content="Texas Hold'em against three computer players. Play chips only.">
+<meta name="mrbd-web-app-capable" content="yes">
+<title>Lens Hold'em</title>
+<link rel="icon" href="icon.png" sizes="96x96">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  /* Black is see-through on the glasses, so only light things are drawn. */
+  body { width: 600px; height: 600px; overflow: hidden; background: #000; color: #fff; font: 700 20px system-ui, sans-serif; }
+  .screen { position: absolute; inset: 0; padding: 12px; display: flex; flex-direction: column; align-items: center; }
+  .hidden { display: none !important; }
+  #foes { display: flex; gap: 8px; width: 100%; }
+  .foe { flex: 1; height: 112px; border: 2px solid #35505c; border-radius: 14px; text-align: center; padding-top: 4px; line-height: 1.3; }
+  .foe.turn { border-color: #ffd54a; box-shadow: 0 0 14px #ffd54a; }
+  .foe.win { border-color: #5dff8f; box-shadow: 0 0 14px #5dff8f; }
+  .foe.out > * { opacity: .4; }
+  .name { font-size: 20px; }
+  .chips { color: #ffd54a; font-size: 18px; }
+  .last { color: #6fe3ff; font-size: 18px; height: 23px; }
+  .mini { display: flex; gap: 4px; justify-content: center; height: 34px; }
+  #pot { margin: 10px 0 6px; font-size: 24px; color: #ffd54a; height: 30px; }
+  #board { display: flex; gap: 8px; height: 100px; }
+  .card { width: 72px; height: 100px; border-radius: 10px; background: #e8f0f2; color: #0a1418; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 34px; line-height: 1; }
+  .card b { font-size: 40px; }
+  .card.red { color: #d0102a; }
+  .card.slot { background: none; border: 2px dashed #2c4550; }
+  .card.back, .mini .card.back { background: repeating-linear-gradient(45deg, #1d6f8c 0 6px, #0d3a4a 6px 12px); border: 2px solid #6fe3ff; }
+  .mini .card { width: 36px; height: 34px; border-radius: 5px; flex-direction: row; font-size: 16px; }
+  .mini .card b { font-size: 19px; }
+  #msg { height: 54px; margin-top: 6px; display: flex; align-items: center; text-align: center; font-size: 22px; line-height: 1.2; }
+  #me { display: flex; align-items: center; gap: 10px; height: 104px; }
+  #meinfo { width: 170px; line-height: 1.35; }
+  #meinfo.right { text-align: right; }
+  #actions { display: flex; gap: 8px; width: 100%; margin-top: auto; }
+  button { flex: 1; min-height: 88px; border-radius: 16px; border: 3px solid #35505c; background: #000; color: #fff; font: 700 24px system-ui, sans-serif; line-height: 1.2; }
+  button:focus { outline: none; border-color: #00d4ff; background: #073445; box-shadow: 0 0 18px #00d4ff; }
+  button:disabled { opacity: .3; }
+  button small { display: block; font-size: 18px; color: #ffd54a; }
+  h1 { font-size: 52px; margin: 36px 0 6px; color: #6fe3ff; }
+  .menu { justify-content: flex-start; }
+  .menu button { flex: none; width: 420px; margin-top: 12px; }
+  .note { color: #9fc3cf; font-size: 20px; text-align: center; }
+</style>
+</head>
+<body>
+  <div id="home" class="screen menu">
+    <h1>Lens Hold'em</h1>
+    <p class="note">Texas Hold'em · play chips only</p>
+    <p class="note" id="record"></p>
+    <button id="resume">Keep playing</button>
+    <button id="new">New game</button>
+    <button id="helpbtn">Hand ranks</button>
+  </div>
+
+  <div id="help" class="screen menu hidden">
+    <p class="note" style="margin-top:8px">Best hand at the top</p>
+    <p id="ranks" style="text-align:center;font-size:24px;line-height:1.55;margin-top:6px"></p>
+    <button id="back">Back</button>
+  </div>
+
+  <div id="table" class="screen hidden">
+    <div id="foes"></div>
+    <div id="pot"></div>
+    <div id="board"></div>
+    <div id="msg"></div>
+    <div id="me"><div id="meinfo" class="right"></div><div id="mine" style="display:flex;gap:8px"></div><div id="meinfo2" style="width:170px"></div></div>
+    <div id="actions"></div>
+  </div>
+
+<script src="poker.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
