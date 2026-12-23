@@ -3,75 +3,137 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=600, height=600, initial-scale=1.0, user-scalable=no">
-<meta name="description" content="Texas Hold'em against three computer players. Play chips only.">
+<meta name="description" content="3D Texas Hold'em with friends or computer players. Play chips only.">
 <meta name="mrbd-web-app-capable" content="yes">
+<meta name="application-name" content="Lens Hold'em">
 <title>Lens Hold'em</title>
 <link rel="icon" href="icon.png" sizes="96x96">
-<style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  /* Black is see-through on the glasses, so only light things are drawn. */
-  body { width: 600px; height: 600px; overflow: hidden; background: #000; color: #fff; font: 700 20px system-ui, sans-serif; }
-  .screen { position: absolute; inset: 0; padding: 12px; display: flex; flex-direction: column; align-items: center; }
-  .hidden { display: none !important; }
-  #foes { display: flex; gap: 8px; width: 100%; }
-  .foe { flex: 1; height: 112px; border: 2px solid #35505c; border-radius: 14px; text-align: center; padding-top: 4px; line-height: 1.3; }
-  .foe.turn { border-color: #ffd54a; box-shadow: 0 0 14px #ffd54a; }
-  .foe.win { border-color: #5dff8f; box-shadow: 0 0 14px #5dff8f; }
-  .foe.out > * { opacity: .4; }
-  .name { font-size: 20px; }
-  .chips { color: #ffd54a; font-size: 18px; }
-  .last { color: #6fe3ff; font-size: 18px; height: 23px; }
-  .mini { display: flex; gap: 4px; justify-content: center; height: 34px; }
-  #pot { margin: 10px 0 6px; font-size: 24px; color: #ffd54a; height: 30px; }
-  #board { display: flex; gap: 8px; height: 100px; }
-  .card { width: 72px; height: 100px; border-radius: 10px; background: #e8f0f2; color: #0a1418; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 34px; line-height: 1; }
-  .card b { font-size: 40px; }
-  .card.red { color: #d0102a; }
-  .card.slot { background: none; border: 2px dashed #2c4550; }
-  .card.back, .mini .card.back { background: repeating-linear-gradient(45deg, #1d6f8c 0 6px, #0d3a4a 6px 12px); border: 2px solid #6fe3ff; }
-  .mini .card { width: 36px; height: 34px; border-radius: 5px; flex-direction: row; font-size: 16px; }
-  .mini .card b { font-size: 19px; }
-  #msg { height: 54px; margin-top: 6px; display: flex; align-items: center; text-align: center; font-size: 22px; line-height: 1.2; }
-  #me { display: flex; align-items: center; gap: 10px; height: 104px; }
-  #meinfo { width: 170px; line-height: 1.35; }
-  #meinfo.right { text-align: right; }
-  #actions { display: flex; gap: 8px; width: 100%; margin-top: auto; }
-  button { flex: 1; min-height: 88px; border-radius: 16px; border: 3px solid #35505c; background: #000; color: #fff; font: 700 24px system-ui, sans-serif; line-height: 1.2; }
-  button:focus { outline: none; border-color: #00d4ff; background: #073445; box-shadow: 0 0 18px #00d4ff; }
-  button:disabled { opacity: .3; }
-  button small { display: block; font-size: 18px; color: #ffd54a; }
-  h1 { font-size: 52px; margin: 36px 0 6px; color: #6fe3ff; }
-  .menu { justify-content: flex-start; }
-  .menu button { flex: none; width: 420px; margin-top: 12px; }
-  .note { color: #9fc3cf; font-size: 20px; text-align: center; }
-</style>
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/addons/"}}</script>
 </head>
 <body>
-  <div id="home" class="screen menu">
+  <canvas id="gl" width="600" height="600" class="hidden"></canvas>
+
+  <section id="home" class="screen menu">
     <h1>Lens Hold'em</h1>
-    <p class="note">Texas Hold'em · play chips only</p>
-    <p class="note" id="record"></p>
-    <button id="resume">Keep playing</button>
-    <button id="new">New game</button>
-    <button id="helpbtn">Hand ranks</button>
-  </div>
+    <button data-do="return" id="returnButton" class="hidden">Return to table</button>
+    <button data-do="quick">Play online</button>
+    <button data-do="friends">Friends</button>
+    <button data-do="practice">Practice</button>
+    <button data-do="avatar">My avatar</button>
+    <button data-do="settings">Settings</button>
+    <p class="note" data-note>Play chips only</p>
+  </section>
 
-  <div id="help" class="screen menu hidden">
-    <p class="note" style="margin-top:8px">Best hand at the top</p>
-    <p id="ranks" style="text-align:center;font-size:24px;line-height:1.55;margin-top:6px"></p>
-    <button id="back">Back</button>
-  </div>
+  <section id="friends" class="screen menu hidden">
+    <h2>Friends</h2>
+    <button data-do="make">Make table</button>
+    <button data-do="join">Join table</button>
+    <p class="note" data-note></p>
+  </section>
 
-  <div id="table" class="screen hidden">
-    <div id="foes"></div>
+  <section id="size" class="screen menu hidden">
+    <h2>How many players?</h2>
+    <button data-do="size" data-seats="6">6 players</button>
+    <button data-do="size" data-seats="9">9 players</button>
+    <p class="note" data-note></p>
+  </section>
+
+  <section id="code" class="screen menu hidden">
+    <h2>Your table code</h2>
+    <div id="bigCode"></div>
+    <p class="hint">Friends choose Join table<br>and enter this number.</p>
+    <button data-do="sit">Sit down</button>
+    <p class="note" data-note></p>
+  </section>
+
+  <section id="joinScreen" class="screen menu hidden">
+    <h2>Join a table</h2>
+    <div id="digits">
+      <button id="digit0" class="digit" data-do="enter"><i>▲</i><b>0</b><i>▼</i></button>
+      <button id="digit1" class="digit" data-do="enter"><i>▲</i><b>0</b><i>▼</i></button>
+      <button id="digit2" class="digit" data-do="enter"><i>▲</i><b>0</b><i>▼</i></button>
+      <button id="digit3" class="digit" data-do="enter"><i>▲</i><b>0</b><i>▼</i></button>
+    </div>
+    <button data-do="enter">Join</button>
+    <p class="hint">Up and down change the number.<br>Left and right move.</p>
+    <p class="note" data-note></p>
+  </section>
+
+  <section id="avatar" class="screen hidden">
+    <h2 id="avatarName"></h2>
+    <p id="noPuppet" class="hint hidden">The puppet preview is not available.</p>
+    <div id="editor">
+      <div id="tabs"></div>
+      <button id="picker" data-do="save">
+        <span class="arrow">‹</span>
+        <span class="value"><span id="pickValue"></span><small id="pickCount"></small></span>
+        <span class="arrow">›</span>
+      </button>
+      <p class="hint">Swipe ▲▼ part · ◀▶ change · pinch saves</p>
+      <p class="note" data-note></p>
+    </div>
+  </section>
+
+  <section id="settings" class="screen menu hidden">
+    <h2>Settings</h2>
+    <button data-do="controls" id="controlsButton">Controls: Hands</button>
+    <button data-do="speed" id="speedButton">Hand speed: Normal</button>
+    <button data-do="hints" id="hintsButton">Hints: On</button>
+    <button data-do="sound" id="soundButton">Sound: On</button>
+    <button data-do="head" id="headButton">Head look: On</button>
+    <button data-do="recenter">Recenter view</button>
+    <p class="note" data-note></p>
+  </section>
+
+  <section id="table" class="screen hud hidden">
     <div id="pot"></div>
-    <div id="board"></div>
-    <div id="msg"></div>
-    <div id="me"><div id="meinfo" class="right"></div><div id="mine" style="display:flex;gap:8px"></div><div id="meinfo2" style="width:170px"></div></div>
-    <div id="actions"></div>
-  </div>
+    <div id="net" class="hidden">Connection lost. Trying again…</div>
+    <div id="board" class="hidden"></div>
+    <div id="tags"></div>
+    <div id="status" role="status"></div>
+    <div id="mine">
+      <div class="side left"><span id="myChips"></span><i id="myDealer" class="role hidden"></i></div>
+      <div id="hole"></div>
+      <div class="side right"><span id="myLast"></span></div>
+    </div>
+    <div id="timer" class="hidden"><i></i></div>
+    <div id="actions" class="row">
+      <button id="fold" data-do="fold">Fold</button>
+      <button id="call" data-do="call">Check</button>
+      <button id="raise" data-do="raise">Raise</button>
+    </div>
+    <div id="raiser" class="row hidden">
+      <div id="less" class="step">‹</div>
+      <button id="raiseSet" data-do="confirm"></button>
+      <div id="more" class="step">›</div>
+    </div>
+  </section>
 
-<script src="poker.js"></script>
-<script src="app.js"></script>
+  <section id="menu" class="screen overlay hidden">
+    <div class="panel">
+      <button data-do="resume">Resume</button>
+      <button data-do="say">Say something</button>
+      <button data-do="recenter">Recenter</button>
+      <button data-do="leave">Leave table</button>
+      <p class="note" id="menuCode"></p>
+    </div>
+  </section>
+
+  <section id="emotes" class="screen overlay hidden">
+    <div class="panel" id="emoteList"></div>
+  </section>
+
+  <section id="gone" class="screen overlay hidden">
+    <div class="panel">
+      <p id="goneText"></p>
+      <button data-do="rejoin" id="rejoinButton">Rejoin</button>
+      <button data-do="leave">Back to start</button>
+      <p class="note" data-note></p>
+    </div>
+  </section>
+
+  <script type="module" src="js/app.js"></script>
 </body>
 </html>

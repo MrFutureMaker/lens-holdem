@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "name": "Lens Hold'em",
+  "description": "Multiplayer Texas Hold'em. Play chips only.",
+  "appearance": {
+    "theme_color": "#e0b15a",
+    "icon": { "src": "../icon-mono.png" }
+  }
+}

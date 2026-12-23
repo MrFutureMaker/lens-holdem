@@ -1,0 +1,2 @@
+ammo.js (Bullet Physics port), zlib license. Copied from the three.js 0.170.0 examples (libs/ammo.wasm.*).
+Source: https://github.com/kripken/ammo.js
