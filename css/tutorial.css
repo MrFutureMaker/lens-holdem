@@ -1,0 +1,162 @@
+/* The first lesson (js/tutorial.js). Walnut, brass, emerald and ivory, like the table. Link after style.css. */
+
+.tutor { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
+.tutor-ink { position: absolute; left: 0; top: 0; width: 600px; height: 600px; overflow: visible; }
+.tutor-ink .off { display: none; }
+
+/* what the lesson puts away: the old hint line and first-time card, and the small words under the card */
+.hud.tutoring .hands-hint, .hud.tutoring .hands-card, .hud.tutoring #mine, .hud.tutoring #timer { visibility: hidden; }
+.hud.tutoring [data-hands="got"] { display: none; }
+/* the lesson's own words stand under your cards */
+.hud.tutoring #handName { visibility: hidden; }
+.hud.tutoring.tutor-cards #pot { visibility: hidden; }
+
+/* ---------- the card with one line ---------- */
+.tutor-card {
+  position: absolute; left: 0; top: 0; width: 588px; min-height: 60px;
+  display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; grid-template-areas: "pic tag skip" "pic line line";
+  align-content: center; align-items: center; column-gap: 10px; padding: 1px 6px 2px 4px;
+  /* the name plates' own brass frame and walnut (css/ui-theme.css) */
+  border: 3px solid transparent; border-radius: 10px;
+  border-image: url("../assets/ui/frame-plate.webp") 28 / 12px round;
+  background: var(--ui-lamp) border-box, url("../assets/ui/pad-walnut.webp") center / 128px border-box, #3a2112 border-box;
+  font-family: var(--ui-cond);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .55);
+}
+.tutor-card.enter { animation: tutor-enter .28s cubic-bezier(.2, .8, .2, 1) backwards; }
+.tutor-pic {
+  grid-area: pic; width: 46px; height: 46px; border-radius: 10px;
+  /* a plaque framed like the game's buttons */
+  border: 0 solid transparent; border-image: url("../assets/ui/frame-slim.webp") 32 / 7px round;
+  background: var(--ui-lamp), url("../assets/ui/pad-emerald.webp") center / 128px;
+}
+.tutor-tag {
+  grid-area: tag; min-width: 0; overflow: hidden; color: var(--ui-gold); font: 800 20px/24px var(--ui-cond); text-shadow: 0 2px 0 var(--ui-ink);
+  text-transform: uppercase; white-space: nowrap; text-overflow: ellipsis;
+}
+.tutor-line { text-wrap: balance; grid-area: line; min-width: 0; color: var(--ui-cream); font: 800 25px/28px var(--ui-cond); text-shadow: 0 2px 2px #000; white-space: nowrap; }
+
+.tutor button { pointer-events: auto; min-height: 0; margin: 0; }
+.tutor-skip { grid-area: skip; height: 30px; padding: 0 8px; white-space: nowrap; font-size: 19px; line-height: 20px; }
+/* the game's own framed button (css/ui-theme.css), its frame drawn slim for so small a one */
+.tutor .tutor-skip:is(button, #_) { --w: 9px; }
+.tutor-skip b { font-weight: 800; }
+.tutor-skip span { margin-left: 5px; color: var(--ui-gold); font-weight: 700; }
+
+/* the lesson's own buttons: at the card's right end */
+.tutor-card.asks { grid-template-areas: "pic tag choices" "pic line choices"; }
+.tutor-choices { grid-area: choices; display: flex; gap: 9px; padding: 0 0 3px; }
+.tutor-choices:empty { display: none; }
+.tutor-button {
+  height: 47px; padding: 0 13px; white-space: nowrap;
+  border: 2px solid #b8893f; border-radius: 13px; background: linear-gradient(180deg, #5c3b23, #351f11);
+  box-shadow: inset 0 1px 0 rgba(255, 232, 180, .25), 0 3px 0 #1a0e07; color: var(--ui-cream); font: 800 21px/1 var(--ui-cond);
+  transition: transform .12s, box-shadow .12s, background .12s;
+}
+.tutor-button.on {
+  border-color: #f4d58e; background: linear-gradient(180deg, #2f8a5d, #175036);
+  box-shadow: 0 0 0 3px #f4d58e, inset 0 1px 0 rgba(255, 255, 255, .25), 0 4px 0 #1a0e07;
+}
+.tutor-button:active { transform: translateY(3px); box-shadow: inset 0 2px 5px rgba(0, 0, 0, .45); }
+/* the theme's leather buttons, a little slimmer so that the words beside them keep their room */
+.tutor .tutor-button:is(button, #_) { --w: 12px; letter-spacing: 0; }
+.tutor .tutor-card.asks:not(.narrow) .tutor-button:is(button, #_) { font-size: 18px; padding: 0 8px; }
+.tutor-card.asks .tutor-line { font-size: 21px; line-height: 24px; white-space: normal; }
+
+
+/* the narrow gap between the two nearest players: everything stacked, no picture */
+.tutor-card.narrow, .tutor-card.narrow.asks {
+  grid-template-columns: minmax(0, 1fr); grid-template-areas: "tag" "line" "skip" "choices";
+  row-gap: 4px; padding: 5px 8px 6px; text-align: center;
+}
+.tutor-card.narrow .tutor-pic { display: none; }
+.tutor-card.narrow .tutor-tag { text-transform: none; line-height: 23px; }
+.tutor-card.narrow .tutor-line { font-size: 24px; line-height: 27px; white-space: normal; }
+.tutor-card.narrow .tutor-skip span { display: none; }
+.tutor-card.narrow .tutor-choices { flex-direction: column; gap: 9px; padding: 4px 3px 5px; }
+.tutor-card.narrow .tutor-button { height: 52px; font-size: 18px; padding: 0 4px; }
+
+/* the game's buttons have the bottom of the screen: one line that lies on nobody, no picture, no small print */
+.tutor-card.strip {
+  width: max-content; min-height: 0; height: 32px; padding: 1px 10px; column-gap: 12px; border-radius: 11px;
+  grid-template-columns: auto auto; grid-template-areas: "line skip";
+}
+.tutor-card.strip.bare { grid-template-columns: auto; grid-template-areas: "line"; }
+.tutor-card.strip .tutor-pic, .tutor-card.strip .tutor-tag, .tutor-card.strip.bare .tutor-skip { display: none; }
+.tutor-card.strip .tutor-line { font-size: 22px; line-height: 26px; white-space: nowrap; }
+.tutor-card.strip .tutor-skip { height: 26px; line-height: 20px; }
+
+/* done: the card turns emerald, a check is drawn */
+.tutor-card.praise {
+  border-image-source: url("../assets/ui/frame-plate-lit.webp");
+  background: var(--ui-lamp) border-box, url("../assets/ui/pad-emerald.webp") center / 128px border-box, #123524 border-box;
+}
+.tutor-card.praise .tutor-pic { animation: tutor-pop .4s cubic-bezier(.2, 1.6, .4, 1); }
+
+/* ---------- the little menu behind Back ---------- */
+.tutor-panel {
+  position: absolute; left: 178px; top: 340px; width: 244px; display: flex; flex-direction: column; gap: 9px; padding: 0 0 4px;
+  /* the game's own panel (css/ui-theme.css .panel) */
+  border: 12px solid transparent; border-radius: 16px; border-image: url("../assets/ui/frame-panel.webp") 80 / 20px / 0 round;
+  background:
+    linear-gradient(180deg, rgba(6, 20, 13, .84), rgba(5, 12, 8, .93)) border-box,
+    url("../assets/ui/pad-emerald.webp") center / 128px border-box;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .7); pointer-events: auto;
+}
+.tutor-panel h3 { color: var(--ui-gold); text-align: center; font: 700 22px/28px var(--ui-serif); }
+.tutor-panel .tutor-button { width: 100%; }
+
+/* ---------- arrows, knock rings, the ring round the easy button ---------- */
+.tutor-ink path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.tutor-ink .under { stroke: rgba(20, 12, 6, .6); stroke-width: 9; }
+.tutor-ink .flow { stroke: #f0cf86; stroke-width: 4; stroke-dasharray: 10 9; animation: tutor-flow .9s linear infinite; }
+.tutor-ink .head { stroke: #fff0cc; stroke-width: 4.5; }
+.tutor-ink .flow.both { stroke-dasharray: none; animation: none; }   /* points both ways: nothing runs along it */
+.tutor-ink .knock { fill: none; stroke: #f6e2ae; stroke-width: 3.5; }
+.tutor-ink .count { fill: #f6eeda; stroke: rgba(20, 12, 6, .85); stroke-width: 5; paint-order: stroke; font: 800 28px var(--ui-cond); text-anchor: middle; }
+.tutor-ink .easy { fill: none; stroke: #f4d58e; stroke-width: 4; animation: tutor-breathe 1.3s ease-in-out infinite; }
+.tutor-ink .cheer {
+  fill: none; stroke: #f6e2ae; stroke-width: 4; transform-box: fill-box; transform-origin: center;
+  animation: tutor-ring .7s ease-out forwards;
+}
+
+/* ---------- what your fingers do ---------- */
+.tutor-pic svg { display: block; width: 46px; height: 46px; fill: #f6eeda; }
+.tutor-pic .track { fill: none; stroke: #f6eeda; stroke-width: 3; stroke-linecap: round; opacity: .35; }
+.tutor-pic .way { fill: none; stroke: #f4d58e; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+.tutor-pic text { fill: #f4d58e; font: 800 13px var(--ui-cond); text-anchor: middle; }
+.tutor-pic .key { fill: #4a2c1a; stroke: #f4d58e; stroke-width: 2.5; }
+.tutor-pic .slide-x { animation: tutor-x 1.5s ease-in-out infinite; }
+.tutor-pic .slide-up { animation: tutor-up 1.3s ease-in-out infinite; }
+.tutor-pic .slide-down { animation: tutor-down 1.3s ease-in-out infinite; }
+.tutor-pic .nudge-x { animation: tutor-nudge-x 1.5s ease-in-out infinite; }
+.tutor-pic .nudge-up { animation: tutor-nudge-up 1.3s ease-in-out infinite; }
+.tutor-pic .nudge-down { animation: tutor-nudge-down 1.3s ease-in-out infinite; }
+.tutor-pic .near-l { animation: tutor-near-l 1.2s ease-in-out infinite; }
+.tutor-pic .near-r { animation: tutor-near-r 1.2s ease-in-out infinite; }
+.tutor-pic .ping { fill: none; stroke: #f4d58e; stroke-width: 2.5; transform-box: fill-box; transform-origin: center; animation: tutor-ping 1.2s ease-out infinite; }
+.tutor-pic .twice { animation-duration: .75s; }
+.tutor-pic .blink { animation: tutor-blink 2.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.tutor-pic .seal { fill: #1f6b45; stroke: #f4d58e; stroke-width: 3; }
+.tutor-pic .tick { fill: none; stroke: #fff6e0; stroke-width: 5.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 40; stroke-dashoffset: 40; animation: tutor-draw .45s .08s ease-out forwards; }
+
+@keyframes tutor-enter { from { opacity: 0; translate: 0 9px; } }
+@keyframes tutor-flow { to { stroke-dashoffset: -19; } }
+@keyframes tutor-breathe { 50% { stroke-width: 7; opacity: .7; } }
+@keyframes tutor-ring { from { transform: scale(.3); opacity: 1; } to { transform: scale(1.9); opacity: 0; } }
+@keyframes tutor-pop { from { transform: scale(.6); } to { transform: scale(1); } }
+@keyframes tutor-draw { to { stroke-dashoffset: 0; } }
+@keyframes tutor-x { 0%, 12% { transform: translateX(-10px); } 45%, 62% { transform: translateX(10px); } 95%, 100% { transform: translateX(-10px); } }
+@keyframes tutor-up { 0% { transform: translateY(5px); opacity: 0; } 20% { opacity: 1; } 70% { transform: translateY(-13px); opacity: 1; } 100% { transform: translateY(-13px); opacity: 0; } }
+@keyframes tutor-down { 0% { transform: translateY(-5px); opacity: 0; } 20% { opacity: 1; } 70% { transform: translateY(13px); opacity: 1; } 100% { transform: translateY(13px); opacity: 0; } }
+@keyframes tutor-nudge-x { 0%, 12% { transform: translateX(-6px); } 45%, 62% { transform: translateX(6px); } 95%, 100% { transform: translateX(-6px); } }
+@keyframes tutor-nudge-up { 0% { transform: translateY(6px); opacity: 0; } 20% { opacity: 1; } 70% { transform: translateY(-6px); opacity: 1; } 100% { transform: translateY(-6px); opacity: 0; } }
+@keyframes tutor-nudge-down { 0% { transform: translateY(-6px); opacity: 0; } 20% { opacity: 1; } 70% { transform: translateY(6px); opacity: 1; } 100% { transform: translateY(6px); opacity: 0; } }
+@keyframes tutor-near-l { 0%, 100% { transform: translateX(0); } 45%, 62% { transform: translateX(7px); } }
+@keyframes tutor-near-r { 0%, 100% { transform: translateX(0); } 45%, 62% { transform: translateX(-7px); } }
+@keyframes tutor-ping { 0%, 40% { transform: scale(.2); opacity: 0; } 48% { opacity: 1; } 100% { transform: scale(1.5); opacity: 0; } }
+@keyframes tutor-blink { 0%, 90%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.15); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .tutor-card.enter { animation: none; }
+}

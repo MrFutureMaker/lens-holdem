@@ -27,14 +27,21 @@ body { background: #000; color: var(--ivory); font: 600 22px/1.25 system-ui, san
 
 button {
   min-height: 88px;
-  border: 3px solid #8a6436;
-  border-radius: 18px;
-  background: var(--walnut);
+  border: 2px solid #a57c3e;
+  border-radius: 14px;
+  background: linear-gradient(#5e3a23, #3a2213);
+  box-shadow: inset 0 1px 0 rgba(255, 228, 176, .3), inset 0 -4px 0 rgba(0, 0, 0, .34), 0 2px 6px rgba(0, 0, 0, .55);
   color: var(--ivory);
   font: 700 26px/1.15 system-ui, sans-serif;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .65);
+  transition: transform .09s ease, box-shadow .14s ease, filter .14s ease;
 }
-/* The gold ring: where Enter will land. */
-button:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 5px var(--gold); background: var(--emerald); }
+/* The gold ring: where the pinch will land. .on is the same ring, put there by your paw. */
+button:focus, button.on {
+  outline: none; border-color: var(--gold); filter: brightness(1.22);
+  box-shadow: 0 0 0 4px var(--gold), inset 0 1px 0 rgba(255, 240, 210, .35), inset 0 -4px 0 rgba(0, 0, 0, .25);
+}
+button:active { transform: translateY(2px); box-shadow: 0 0 0 4px var(--gold), inset 0 3px 7px rgba(0, 0, 0, .55); }
 button:disabled { opacity: .35; }
 button small { display: block; font-size: 22px; color: var(--gold); }
 
@@ -44,14 +51,29 @@ h2 { font-size: 36px; }
 
 .menu { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 9px; padding: 8px 12px; }
 .menu > button { flex: none; width: 420px; }
-/* Home while you still have a seat: six buttons, so the title makes way */
-#home.seated { gap: 6px; }
-#home.seated h1, #home.seated .note:empty { display: none; }
+/* Home has five buttons, six while you still have a seat: a little lower, so the title and footer stay on screen */
+#home > button { min-height: 80px; }
+#home.seated { gap: 8px; }
+#home.seated > button { min-height: 72px; }
+#home { justify-content: center; gap: 12px; }
+#build { position: absolute; right: 8px; bottom: 2px; font-size: 14px; line-height: 16px; color: var(--ivory); opacity: .5; }
 #friends, #code, #joinScreen { justify-content: center; gap: 18px; }
-/* eight choices, two across */
-#settings { display: grid; grid-template-columns: 1fr 1fr; align-content: center; gap: 16px 14px; padding: 8px 14px; }
-#settings h2, #settings .note { grid-column: 1 / -1; }
-#settings > button { width: 100%; font-size: 24px; }
+#size { justify-content: center; gap: 14px; }
+#size #formatButton { margin-bottom: 16px; }
+/* two across */
+#settings, #more { display: grid; grid-template-columns: 1fr 1fr; align-content: center; gap: 16px 14px; padding: 8px 14px; }
+#settings h2, #settings .note, #more h2, #more .note { grid-column: 1 / -1; }
+#settings > button, #more > button { width: 100%; font-size: 24px; }
+
+/* a menu screen like the others: title, one line of what to do, the framed pad; the counters small at the bottom */
+#handtest { gap: 6px; padding: 8px 14px; }
+#htHint { font-size: 22px; line-height: 26px; text-align: center; color: var(--ivory); }
+#htPad { flex: none; width: 560px; height: 210px; border: 12px solid var(--walnut); border-radius: 13px; background: #0d0906; }
+#htNow, #htCounts { width: 100%; font-size: 16px; line-height: 19px; white-space: pre-line; text-align: center; }
+#htNow { margin-top: auto; opacity: .72; }
+#htCounts { color: var(--brass); opacity: .72; }
+#htLog { width: 100%; list-style: none; font-size: 14px; line-height: 17px; text-align: center; height: 68px; overflow: hidden; opacity: .6; }
+#htLog li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .note { min-height: 28px; font-size: 22px; color: var(--brass); text-align: center; }
 .note.bad { color: #ffb4a8; }
@@ -80,20 +102,58 @@ h2 { font-size: 36px; }
 #editor .hint { background: var(--shade); border-radius: 10px; }
 #editor .note:empty { display: none; }
 
-/* ---------- table ---------- */
+/* ---------- table ----------
+   Nothing lies over a puppet or the shared cards. The zones, in pixels of 600: a strip one line high along the top
+   (0-32), a name plate over each player's head or, for the two beside you, under their chair (scene.labels()), a strip
+   at 508-538 between those two, and the bottom row from 542. */
 .hud { pointer-events: none; }
-.hud button { pointer-events: auto; }
+.hud button, .hud input { pointer-events: auto; }
+.hud p { white-space: nowrap; }
 
+#info {
+  position: absolute; left: 2px; top: 2px; height: 29px; padding: 0 10px; display: flex; align-items: center; gap: 9px;
+  border-radius: 10px; background: var(--shade); white-space: nowrap;
+}
+.strip-tight #level, .strip-wide #info { display: none; }
+/* in the middle of the table, over the pot's chips; app.js puts it where scene.potSpot() says (these are the same) */
 #pot {
-  position: absolute; left: 8px; top: 372px;      /* beside the shared cards, over nobody */
-  padding: 2px 12px; border-radius: 16px; background: var(--shade);
-  font-size: 24px; font-weight: 800; color: var(--gold); text-align: center; white-space: nowrap;
+  position: absolute; left: 254px; top: 219px; width: 92px; height: 22px; overflow: hidden; text-align: center;
+  border-radius: 9px; background: var(--shade); font: 800 18px/22px system-ui, sans-serif; color: var(--gold);
 }
 #pot:empty { display: none; }
-#net {
-  position: absolute; left: 50%; top: 98px; transform: translateX(-50%); z-index: 3;
-  padding: 6px 18px; border-radius: 14px; background: var(--ruby); white-space: nowrap;
+/* your own plate, in the corner above the player on your left: its words, then your chips, large */
+#purse {
+  position: absolute; left: 2px; top: 2px; width: 100px; height: 66px; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 3px; white-space: nowrap; border: 2px solid #7a5a2e; border-radius: 10px; background: var(--shade);
 }
+#purse p { display: flex; align-items: center; gap: 3px; font: 800 15px/17px system-ui, sans-serif; color: var(--ivory); }
+#purse p i { width: 16px; height: 16px; background: url("assets/ui/icon-chips.svg") center / contain no-repeat; }
+#purseChips { display: inline-block; font: 800 29px/30px system-ui, sans-serif; color: var(--gold); font-variant-numeric: tabular-nums; }
+/* what just came in or went out, right under it */
+#purseChange {
+  position: absolute; left: 2px; top: 70px; width: 100px; overflow: hidden; white-space: nowrap; text-align: center; font: 800 23px/26px system-ui, sans-serif;
+  color: var(--gold); text-shadow: 0 2px 3px #000; font-variant-numeric: tabular-nums;
+}
+#purseChange.out { color: #ff7a70; }
+#purse ~ #info { left: 106px; }                 /* (the lab pages have no plate of yours) */
+/* side by side: your button, the blinds */
+#mineLine:not(:has(.role:not(.hidden))) { display: none; }
+#mineLine { display: flex; align-items: center; gap: 7px; font: 800 21px/25px system-ui, sans-serif; }
+#level { font: 700 20px/25px system-ui, sans-serif; color: #d8c7a6; }
+#info.win { background: var(--emerald); box-shadow: 0 0 0 2px var(--gold); }
+#status {
+  position: absolute; right: 2px; top: 2px; max-width: 494px; height: 29px; padding: 0 10px;
+  border-radius: 10px; background: var(--shade); overflow: hidden; white-space: nowrap; text-overflow: ellipsis;   /* one line, always */
+  font: 800 21px/29px system-ui, sans-serif; text-align: center;
+}
+#status:empty { display: none; }
+#net, #myLast {
+  position: absolute; left: 300px; top: 508px; transform: translateX(-50%); z-index: 3; max-width: 288px;
+  padding: 0 12px; border-radius: 10px; font-size: 21px; line-height: 29px; white-space: nowrap; overflow: hidden;
+}
+#net { background: var(--ruby); }
+#myLast { background: var(--ivory); color: #24150c; }
+#myLast:empty { display: none; }
 
 #board { position: absolute; left: 0; right: 0; top: 232px; display: flex; justify-content: center; gap: 8px; }
 
@@ -101,150 +161,280 @@ h2 { font-size: 36px; }
 .card { width: 68px; height: 96px; border-radius: 9px; }
 .card.slot { border: 2px dashed #7a5530; }
 
+/* a hand that was skipped: the new one comes up out of the dark instead of jumping */
+.fading { animation: fade-in .6s ease-out; }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* ---------- name plates: who, then their chips or what they just did ---------- */
 .tag {
-  position: absolute; left: 0; top: 0; min-width: 130px; max-width: 204px; padding: 1px 2px 2px;
-  border: 3px solid transparent; border-radius: 14px; background: var(--shade);
-  text-align: center; white-space: nowrap; line-height: 1.15;
+  position: absolute; left: 0; top: 0; width: 96px; height: 40px; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; overflow: hidden; white-space: nowrap;
+  border: 2px solid #7a5a2e; border-radius: 10px;
+  background: linear-gradient(rgba(58, 34, 19, .95), rgba(22, 13, 8, .95));
+  box-shadow: inset 0 1px 0 rgba(255, 228, 176, .2), 0 2px 5px rgba(0, 0, 0, .55);
 }
-.tag.turn { border-color: var(--gold); }
-.tag.win { background: var(--emerald); border-color: var(--gold); }
-.tag.out { opacity: .55; }
-.thead { display: flex; align-items: baseline; justify-content: center; gap: 5px; font-size: 20px; }
-/* Dealer, Small blind, Big blind: in words, on the plate and beside your chips */
-.tline { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; column-gap: 5px; }
-.tbot { padding: 0 4px; border: 1px solid #b9a88a; border-radius: 7px; color: #d8c7a6; font-size: 13px; font-weight: 700; line-height: 15px; }
-.trole { font-size: 16px; font-weight: 700; line-height: 19px; color: var(--ivory); }
-.trole:empty, .tnote:empty { display: none; }
+#tags.six .tag { width: 110px; height: 46px; }
+.tag.turn { border-color: var(--gold); background: linear-gradient(#24714d, #10402a); }
+.tag.win { border-color: var(--gold); background: linear-gradient(#2a8a5b, #155035); }
+/* folded or not in the hand: quiet, so that those still playing are plain at one glance. Name and stack can still be read */
+.tag.out { opacity: .72; }
+.tag.out .tchips { font-size: 18px; color: #cdb98a; }
+.tag.out .tname { color: #e4d8bd; }
+.tag.out .role { font-size: 14px; line-height: 14px; letter-spacing: 0; color: var(--ivory) !important; }
+/* the time the player to act has left */
+.tbar { position: absolute; left: 6px; right: 6px; bottom: 0; height: 4px; border-radius: 2px; background: var(--gold); transform-origin: left; }
+.tag.under { visibility: hidden; }                 /* the cards in your paws are passing over its place */
+/* as large as fits a plate of 100 x 54 (nine seats); a third line with 'Dealer' or a blind makes the others smaller */
+.ttop { display: flex; align-items: center; justify-content: center; gap: 3px; max-width: 100%; padding: 0 2px; font: 700 20px/22px system-ui, sans-serif; }
+.tname { overflow: hidden; text-overflow: ellipsis; }
+.tchips.did { color: #a9e8c0; }
+.tag.win .tchips.did { color: var(--gold); }
+.tchips.said { color: var(--ivory); font-style: italic; }
+/* a little screen with a stand: this player is the computer */
+.tbot { flex: none; position: relative; width: 11px; height: 8px; margin-bottom: 2px; border: 1.5px solid #c7b594; border-radius: 2px; }
+.tbot::after { content: ''; position: absolute; left: 2px; bottom: -4px; width: 4px; height: 1.5px; background: #c7b594; }
+.tlow { display: flex; align-items: center; justify-content: center; gap: 4px; font: 800 23px/24px system-ui, sans-serif; color: var(--gold); }
+.tchips:empty, .tcards:empty { display: none; }
+.tcards b { display: inline-block; margin: 0 1px; padding: 0 4px; border-radius: 4px; background: var(--ivory); color: #161009; font: 800 21px/23px system-ui, sans-serif; text-shadow: none; }
+.tcards b.red { color: #b3202e; }
+#tags.six .ttop { font-size: 23px; line-height: 25px; }
+#tags.six .tlow { font-size: 26px; line-height: 27px; }
 .role {
-  margin-left: 6px; padding: 0 7px; max-width: 116px; border-radius: 9px; background: var(--ivory); color: #24150c;
-  font: 800 15px/16px system-ui, sans-serif; text-align: center; white-space: normal;
+  padding: 0 4px; border-radius: 6px; background: var(--ivory); color: #24150c;
+  font: 800 13px/15px system-ui, sans-serif; text-shadow: none; white-space: nowrap;
 }
-.tchips { font-size: 20px; font-weight: 800; color: var(--gold); }
-/* what they just did, large */
-.tnote { min-height: 30px; font-size: 26px; font-weight: 800; line-height: 30px; text-transform: uppercase; }
-.mini { width: 31px; height: 44px; margin: 0 2px; border-radius: 4px; vertical-align: middle; }
-.tnote:has(.mini) { height: 46px; line-height: 40px; }
-/* five or more others: smaller plates, one line unless there is something to say */
-.tag.crowded { min-width: 0; max-width: 142px; padding: 0 6px 1px; }
-.tag.crowded .thead { gap: 4px; font-size: 17px; }
-.tag.crowded .tname { max-width: 80px; overflow: hidden; text-overflow: ellipsis; }
-.tag.crowded .tchips { font-size: 17px; }
-.tag.crowded .tnote { min-height: 24px; font-size: 20px; line-height: 24px; }
-.tag.crowded .mini { width: 26px; height: 37px; margin: 0 1px; }
-.tag.crowded .tnote:has(.mini) { height: 38px; line-height: 34px; }
-.tag.crowded .trole { font-size: 14px; line-height: 17px; }
-.tag.brief .tnote { display: none; }
-.tag.cards .trole { display: none; }              /* the cards are the news; the button on the table stays */
-.bubble {
-  position: absolute; left: 50%; top: 100%; transform: translateX(-50%); margin-top: 6px; z-index: 2;
-  padding: 4px 12px; border-radius: 14px; background: var(--ivory); color: #24150c; font-size: 22px; white-space: nowrap;
+/* three rows of 20px in the 50px inside a nine-seat plate: tight line heights, no room to the sides of the role */
+.tag .role { flex: none; font-size: 20px; line-height: 13px; padding: 0; letter-spacing: -.4px; }
+.tag.roled { row-gap: 1px; }
+.tag.roled .ttop { font-size: 17px; line-height: 15px; }
+.tag.roled .tlow { font-size: 18px; line-height: 16px; }
+#tags.six .tag .role { line-height: 15px; padding: 0 4px; letter-spacing: 0; }
+#tags.six .tag.roled .ttop { font-size: 19px; line-height: 17px; }
+#tags.six .tag.roled .tlow { font-size: 21px; line-height: 17px; }
+/* the winning hand, or what they did while their cards are up: plain words, not an enamel mark */
+.tag .role.hand { border-color: transparent; background: none; box-shadow: none; color: var(--gold); }
+/* all in: the chance to win is the news, so it gets the room */
+.tag:has(.role.odds) .ttop { font-size: 15px; line-height: 13px; }
+.tag:has(.role.odds) .tlow { line-height: 16px; }
+.tag:has(.role.odds) .tcards b { font-size: 16px; line-height: 16px; }
+.tag .role.odds { line-height: 15px; }
+#mineLine .role { font-size: 18px; line-height: 19px; padding: 0 5px; }
+
+/* Your two cards again, flat and always readable, between the two players beside you, on the side your arm does not take
+   (js/tableshape.js COPY). While your paw holds the real ones up, and once you are out of the hand, they are not there. */
+#hole { position: absolute; left: 206px; top: 428px; display: flex; gap: 4px; transition: opacity .2s, visibility .2s; }
+#hole .card { width: 56px; height: 78px; border-radius: 6px; box-shadow: 0 0 0 1.5px var(--brass), 0 3px 7px rgba(0, 0, 0, .7); }
+#hole.away, .hud.holding #hole { opacity: 0; visibility: hidden; }
+.hud.holding #handName { visibility: hidden; }
+/* ...nor the bets and the price, which would be printed across their faces */
+.hud.holding #bets, .hud.holding #price { visibility: hidden; }
+/* what they make; at an all-in your chance to win stands in front of it */
+#handName {
+  position: absolute; left: 206px; top: 508px; height: 22px; max-width: 188px; padding: 0 9px; overflow: hidden;
+  border-radius: 8px; background: var(--shade); color: var(--ivory); font: 800 17px/22px system-ui, sans-serif;
 }
-
-#status {
-  position: absolute; left: 50%; top: 66px; transform: translateX(-50%);
-  max-width: 590px; padding: 2px 16px; border-radius: 12px; background: var(--shade);
-  white-space: pre; overflow: hidden; text-overflow: ellipsis; text-align: center;
+#myOdds { margin-right: 7px; color: var(--gold); font-size: 19px; }
+#myOdds:empty { display: none; }
+/* the coach's tip stands in the same place: a strong hand in gold, a weak one dim */
+#handName span[data-tone="strong"] { color: var(--gold); }
+#handName span[data-tone="weak"] { color: #c3b292; font-weight: 600; }
+/* your guess at who wins: a small enamel mark on that player's plate, where the computer's sign was */
+.tpick {
+  flex: none; padding: 0 3px; border: 1px solid #a8752c; border-radius: 4px; background: linear-gradient(#fffaec, #dcc493);
+  color: #2a1708; font: 800 12px/13px var(--ui-cond, system-ui, sans-serif); font-style: normal; text-transform: uppercase; text-shadow: none;
 }
-#status:empty { display: none; }
-.side.right span { border-radius: 14px; background: var(--ivory); color: #24150c; white-space: nowrap; }
+#tags.six .tpick { font-size: 14px; line-height: 15px; }
+.hud.lefty #hole { left: 278px; }
+.hud.lefty #handName { left: auto; right: 206px; }
+/* the paw's line of words takes the place under your cards while it has something to say */
+.hud:not(.choosing):not(.runout):has(.hands-hint:not(.hidden)) #handName { visibility: hidden; }
 
-#mine { position: absolute; left: 8px; right: 8px; top: 408px; height: 88px; display: flex; align-items: center; justify-content: space-between; }
-#hole .card { width: 62px; height: 88px; }
-#hole { display: flex; gap: 10px; min-width: 150px; justify-content: center; }
-#hole.out { opacity: .4; }
-/* your chips and last action sit at the edges, so the chips on the table show between */
-.side { width: 190px; display: flex; align-items: center; font-size: 22px; }
-.side span { padding: 2px 10px; border-radius: 10px; background: var(--shade); max-width: 100%; }
-.side span:empty { display: none; }
-.side.right { justify-content: flex-end; text-align: right; }
-#myChips { font-size: 30px; font-weight: 800; color: var(--gold); }
-#mine.win #myChips { background: var(--emerald); box-shadow: 0 0 0 3px var(--gold); }
+/* ---------- over the picture: bets, the price, the word before a card ---------- */
+.bet {
+  position: absolute; left: 0; top: 0; height: 16px; border-radius: 6px; text-align: center;
+  background: rgba(26, 14, 7, .92); box-shadow: inset 0 0 0 1px #8f6a33; color: var(--gold); font: 800 14px/16px system-ui, sans-serif;
+}
+#price {
+  position: absolute; left: 0; top: 0; width: max-content; height: 15px; padding: 0 7px; border-radius: 7px;
+  background: rgba(26, 14, 7, .92); color: var(--ivory); font: 800 14px/15px system-ui, sans-serif;
+}
+/* the number your paw carries says it all */
+.hud:has(.hands-label:not(.hidden)) #price { visibility: hidden; }
+#street { position: absolute; left: 0; top: 0; color: var(--gold); font: 800 18px/24px system-ui, sans-serif; text-shadow: 0 2px 3px #000; animation: fade-in .25s; }
 
-#timer { position: absolute; left: 40px; right: 40px; top: 497px; height: 6px; border-radius: 4px; background: #2a1a10; overflow: hidden; }
+/* ---------- the end of a hand: a spotlight on the winning five (js/tableshape.js SPOT) ---------- */
+#shade {
+  position: absolute; inset: 0; z-index: 1; opacity: 0; visibility: hidden; transition: opacity .35s, visibility 0s .35s;
+  background: radial-gradient(circle at var(--x, -300px) var(--y, -300px), rgba(0, 0, 0, 0) 40px, rgba(0, 0, 0, .68) 72px);
+}
+.hud.spotting #shade { opacity: 1; visibility: visible; transition: opacity .35s; }
+.hud.spotting .tag.win, .hud.spotting #purse.win, .hud.spotting #purseChange { z-index: 2; }
+#spot { position: absolute; left: 0; right: 0; top: 216px; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 5px; }
+#spotLine {
+  width: max-content; max-width: 360px; height: 32px; padding: 0 14px; border-radius: 10px; background: var(--shade);
+  color: var(--gold); font: 800 23px/32px system-ui, sans-serif; animation: fade-in .25s;
+}
+#spotCards { display: flex; gap: 4px; }
+#spotCards .card { width: 52px; height: 73px; border-radius: 6px; box-shadow: 0 0 0 2px var(--gold), 0 4px 12px #000; animation: spot-rise .4s cubic-bezier(.2, .8, .3, 1) backwards; }
+#spotCards .card:nth-child(2) { animation-delay: .05s; }
+#spotCards .card:nth-child(3) { animation-delay: .1s; }
+#spotCards .card:nth-child(4) { animation-delay: .15s; }
+#spotCards .card:nth-child(5) { animation-delay: .2s; }
+@keyframes spot-rise { from { opacity: 0; transform: translateY(26px) scale(.8); } to { opacity: 1; transform: none; } }
+.hud.spotting .hands-label, .hud:has(#spot:not(.hidden)) #pot { visibility: hidden; }
+
+#timer { position: absolute; left: 160px; right: 160px; top: 537px; height: 4px; border-radius: 3px; background: #2a1a10; overflow: hidden; }
 #timer i { display: block; height: 100%; background: #9a7a42; }
 #timer.mine i { background: var(--gold); }
 #timer.late i { background: var(--ruby); }
 
-/* 7px up, so the gold ring around a button is not cut off by the bottom edge */
-.row { position: absolute; left: 12px; right: 12px; bottom: 7px; display: flex; gap: 12px; }
-.row > button { flex: 1; height: 88px; }
-#raiser { align-items: center; }
-.step { width: 110px; height: 88px; border-radius: 18px; background: var(--shade); color: var(--gold); font-size: 60px; line-height: 78px; text-align: center; }
-.step.end { opacity: .3; }
-
-/* ---------- hands: your paws work the table, so the buttons and the flat cards are put away ---------- */
-.hud.hands #actions, .hud.hands #raiser, .hud.hands #hole { display: none; }
-/* the middle of the picture belongs to the table: words go to the edges */
-.hud.hands #pot { left: 50%; top: 464px; transform: translateX(-50%); padding: 0 12px; }
-.hud.hands #mine { top: 536px; height: 32px; }
-.hud.hands .side { width: 150px; }
-.hud.hands .side.left { width: 220px; }
-.hud.hands #timer { top: 564px; left: 190px; right: 190px; height: 5px; }
-.hud.holding #pot { visibility: hidden; }
-.hands-hint {
-  position: absolute; left: 50%; bottom: 2px; transform: translateX(-50%); z-index: 2;
-  padding: 1px 14px; border-radius: 12px; background: var(--shade); font-size: 20px; white-space: nowrap;
+/* ---------- the bottom row ---------- */
+#row { position: absolute; left: 5px; right: 5px; bottom: 3px; height: 55px; display: flex; gap: 8px; z-index: 3; }
+#row > div:not(.hands-buttons) { flex: 1; min-width: 0; display: flex; gap: 8px; }
+#row > div:not(.hands-buttons):not(:has(> button:not(.hidden))) { display: none; }   /* an empty group takes no room */
+#row button { flex: 1; min-width: 0; min-height: 0; height: 55px; padding: 0 2px; border-radius: 13px; font-size: 23px; white-space: nowrap; }
+#voices { flex: none !important; width: 50px; display: flex; align-items: center; justify-content: center; }
+#voices svg { width: 30px; height: 30px; fill: currentColor; stroke-linecap: round; }
+#voices path + path { fill: none; stroke: currentColor; stroke-width: 2; }
+#voices .off { display: none; }
+#voices.muted { color: #a9987a; }
+#voices.muted .on { display: none; }
+#voices.muted .off { display: inline; }
+#fold { background: linear-gradient(#6a232a, #391013); }
+#call { background: linear-gradient(#22754c, #103c28); }
+#raise { background: linear-gradient(#80591f, #44300f); }
+#next { background: linear-gradient(#9a7230, #55390f); }
+#row #waiting #next { flex: none; width: 176px; margin-left: auto; }
+/* chosen ahead: not your move yet, so the same wooden buttons at a lower height, under the paw's line */
+#row #waiting #preFold, #row #waiting #preCall { align-self: flex-end; height: 34px; margin-bottom: 0; font-size: 19px; line-height: 20px; }
+#raiseBack { flex: none !important; width: 74px; }
+#raiser button { font-size: 19px; line-height: 22px; }
+#raiser button small { font-size: 21px; line-height: 23px; }
+/* chosen ahead: green, with a tick */
+#row button.chosen { background: linear-gradient(#2a8a5b, #155035); border-color: var(--gold); }
+#row button.chosen::before {
+  content: ''; display: inline-block; width: 9px; height: 17px; margin-right: 9px;
+  border: solid var(--gold); border-width: 0 4px 4px 0; transform: rotate(45deg) translateY(-2px);
 }
+
+/* ---------- hands: your paws work the table ---------- */
+.hud.hands > .row { display: none; }   /* .row: the paw lab page (hands-lab.html) */
+.hands-hint {
+  position: absolute; left: 300px; top: 508px; transform: translateX(-50%); z-index: 2; max-width: 290px;
+  padding: 0 10px; border-radius: 10px; background: var(--shade); overflow: hidden; text-overflow: ellipsis;
+  font-size: 21px; line-height: 29px; white-space: nowrap;
+}
+/* while you may choose ahead the pills leave room over them for it; in an all-in there is nothing to do */
+.hud.choosing .hands-hint { top: 537px !important; line-height: 25px; }
+.hud.runout:not(.dragging) .hands-hint { visibility: hidden; }
+.hud:has(#myLast:not(:empty)) .hands-hint, .hud:has(#net:not(.hidden)) .hands-hint { visibility: hidden; }
+/* while you are pinched the line must say what letting go will do: your last move makes way for it */
+.hud.dragging:has(#myLast:not(:empty)) .hands-hint { visibility: visible; }
+.hud.dragging #myLast { visibility: hidden; }
 .hands-label {
-  position: absolute; left: 0; top: 0; z-index: 2; padding: 1px 14px; border: 2px solid #8a6436; border-radius: 14px;
-  background: var(--shade); color: var(--gold); font: 800 28px/1.25 system-ui, sans-serif; white-space: nowrap;
+  position: absolute; left: 0; top: 0; z-index: 2; padding: 1px 14px; border: 2px solid #a57c3e; border-radius: 12px;
+  background: var(--shade); color: var(--gold); font: 800 26px/1.25 system-ui, sans-serif; white-space: nowrap;
 }
 .hands-label.warn { background: var(--ruby); border-color: var(--gold); color: var(--ivory); }
-/* the few buttons: a narrow column bottom right; the gold ring marks the one your paw is on */
-.hands-buttons { position: absolute; right: 8px; bottom: 6px; z-index: 3; display: flex; flex-direction: column; gap: 9px; }
-.hands-buttons button { width: 108px; height: 88px; font-size: 24px; }
-.hands-buttons button.on { border-color: var(--gold); box-shadow: 0 0 0 5px var(--gold); background: var(--emerald); }
-.hud.with-buttons .hands-hint { left: 238px; max-width: 470px; overflow: hidden; text-overflow: ellipsis; }
-.hud.with-buttons .side.right { visibility: hidden; }
-/* shown once, at your first table */
+/* the paw's own few buttons: in the bottom row, at its right end */
+.hands-buttons { position: absolute; right: 5px; bottom: 3px; z-index: 3; display: flex; gap: 8px; }
+.hands-buttons button { width: 100px; height: 55px; min-height: 0; padding: 0; font-size: 22px; white-space: nowrap; }
+#row .hands-buttons { position: static; }
+#row .hands-buttons button { flex: none; width: 100px; }
+/* shown once, at your first table: in front of the table, between the two players beside you */
 .hands-card {
-  position: absolute; left: 70px; right: 70px; top: 104px; z-index: 3; padding: 8px 14px 10px; text-align: center;
-  border: 3px solid var(--walnut); border-radius: 22px; background: rgba(12, 8, 5, .93); font-size: 22px; line-height: 1.45;
+  position: absolute; left: 176px; right: 176px; top: 436px; z-index: 3; padding: 4px 2px 6px; text-align: center;
+  border: 2px solid var(--brass); border-radius: 14px; background: rgba(12, 8, 5, .93); font-size: 21px; line-height: 27px;
 }
-.hands-card h3 { color: var(--brass); font: 700 28px/1.3 Georgia, 'Times New Roman', serif; }
 .hands-card p:last-child { color: var(--gold); }
 
-/* ---------- menus over the table ---------- */
-.overlay { display: flex; align-items: center; justify-content: center; }
+/* ---------- menus over the table: under the shared cards, between the two players beside you ---------- */
+.overlay { display: flex; align-items: flex-end; justify-content: center; padding: 0 0 3px; }
 .panel {
-  width: 440px; padding: 18px; display: flex; flex-direction: column; gap: 14px;
-  border: 3px solid var(--walnut); border-radius: 26px; background: rgba(12, 8, 5, .93);
+  width: 249px; padding: 8px; display: flex; flex-direction: column; gap: 8px;
+  border: 2px solid var(--brass); border-radius: 18px; background: rgba(12, 8, 5, .94);
 }
-.panel button { width: 100%; }
-#goneText { text-align: center; font-size: 26px; }
+.panel button { width: 100%; min-height: 58px; font-size: 22px; line-height: 1.1; padding: 0 4px; }
+.panel.two { display: grid; grid-template-columns: 1fr 1fr; }
+.panel.two button { min-height: 68px; }
+.panel.two [data-do="emotesDone"] { grid-column: 1 / -1; min-height: 50px; }
+.panel.two .note { grid-column: 1 / -1; min-height: 0; }
+.panel .note:empty { display: none; }
+/* the table menu: one narrow column, to pass between the two chairs nearest you and cover no player */
+#menu .panel.two { width: 216px; grid-template-columns: 1fr; gap: 6px; padding: 6px; }
+#menu .panel.two button { min-height: 54px; }
+#goneText { text-align: center; font-size: 22px; }
+#howto .panel { gap: 4px; padding: 4px 8px 6px; }     /* must end below the shared cards */
+#howto h2 { font-size: 24px; line-height: 28px; }
+#howto p { font-size: 21px; line-height: 24px; text-align: center; }
+#howto button { min-height: 50px; }
+#howtoCard, #howtoAsk { display: flex; flex-direction: column; gap: 4px; }
+#howtoCard { display: grid; grid-template-columns: 1fr 1fr; }
+#howtoCard > h2, #howtoCard > p, #howtoCard > [data-do="ranks"] { grid-column: 1 / -1; }
+#howtoCard > .hidden + button { grid-column: 1 / -1; }          /* online there is no lesson: Got it takes the row */
+#howtoAsk { gap: 12px; padding: 8px 0 2px; }
+
+/* what beats what: best at the top. It is your album too: a kind you have made is ticked and shows your own cards */
+#ranks { justify-content: center; gap: 7px; }
+#albumLine { font: 700 20px/22px var(--ui-cond, system-ui, sans-serif); color: var(--gold); text-align: center; }
+#ranks ol { list-style: none; margin: 0; padding: 0; width: 560px; }
+#ranks li { display: flex; align-items: center; height: 35px; padding: 0 8px;
+  border-bottom: 1px solid rgba(165, 124, 62, .55); font-size: 22px; white-space: nowrap; }
+#ranks li b { color: var(--gold); font-size: 25px; }
+#ranks li .example, #ranks li .mine { margin-left: auto; }
+#ranks li .example { color: var(--ivory); }
+#ranks .mine { display: flex; gap: 4px; }
+#ranks .mine b { width: 40px; border-radius: 4px; background: linear-gradient(#fffaec, #eadbb4); color: #161009; text-align: center;
+  font: 800 19px/27px Georgia, 'Times New Roman', serif; }
+#ranks .mine b.red { color: #b3202e; }
+#ranks .tick { flex: none; width: 26px; }
+#ranks li.found .tick::before { content: ''; display: block; width: 8px; height: 15px; margin-left: 4px;
+  border: solid var(--gold); border-width: 0 4px 4px 0; transform: rotate(45deg) translateY(-2px); }
+#ranks .times { flex: none; width: 56px; text-align: right; font-style: normal; font-size: 21px; color: var(--ivory); }
+#ranks li.unfound { opacity: .55; }
+#ranks > button { min-height: 76px; }
 
 /* ---------- voice, "Say it" and head signals ---------- */
-/* the table menu, two across so it still fits with "Say it" and Voice */
-.panel.two { display: grid; grid-template-columns: 1fr 1fr; }
-.panel.two .note { grid-column: 1 / -1; }
-.panel.two button { font-size: 24px; }
 /* "Say it" is a text field made to look like the other buttons */
-#sayIt {
-  width: 100%; min-width: 0; min-height: 88px; padding: 0 8px; text-align: center;
-  border: 3px solid #8a6436; border-radius: 18px; background: var(--walnut); color: var(--ivory);
+#sayTable {
+  width: 330px; flex: none; min-width: 0; height: 55px; padding: 0 8px; text-align: center;
+  border: 2px solid #a57c3e; border-radius: 13px; background: linear-gradient(#5e3a23, #3a2213); color: var(--ivory);
   font: 700 24px/1.15 system-ui, sans-serif; user-select: text; -webkit-user-select: text;
 }
-#sayIt::placeholder { color: var(--ivory); opacity: 1; }
-#sayIt:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 5px var(--gold); background: var(--emerald); }
+#sayTable::placeholder { color: var(--ivory); opacity: 1; }
+#sayTable:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 4px var(--gold); }
+#sayTable:placeholder-shown { caret-color: transparent; }   /* empty, it reads as a button */
 
+/* the voice page is a page of its own, only where a microphone can work */
+#voice.overlay { align-items: center; justify-content: center; padding: 0; }
+#voice .panel { width: 480px; padding: 30px 44px; gap: 12px; }
+#voice .panel button { min-height: 70px; font-size: 26px; }
 #voice h2 { font-size: 34px; }
 #voice .hint { min-height: 100px; display: flex; align-items: center; justify-content: center; }
 #voiceWord { font-size: 46px; font-weight: 800; color: var(--gold); text-align: center; line-height: 1.2; }
 #voiceWord small { display: block; font-size: 22px; font-weight: 600; color: var(--ivory); }
 #voice .note:empty { display: none; }
 
-/* yes or no, along the bottom so the table stays in view */
-#ask {
-  position: absolute; left: 6px; right: 6px; bottom: 6px; z-index: 4; display: flex; align-items: center; gap: 10px;
-  padding: 8px; border: 3px solid var(--walnut); border-radius: 22px; background: rgba(12, 8, 5, .93);
+/* a question, sitting out, "Say it": in the bottom row's place */
+.bar { position: absolute; left: 5px; right: 5px; bottom: 3px; height: 55px; z-index: 4; display: flex; align-items: center; gap: 8px; }
+.bar button { flex: none; width: 150px; height: 55px; min-height: 0; border-radius: 13px; font-size: 24px; }
+.askwords {
+  flex: 1; min-width: 0; height: 55px; display: flex; align-items: center; justify-content: center;
+  border: 2px solid var(--walnut); border-radius: 13px; background: rgba(12, 8, 5, .94); text-align: center;
 }
-#ask button { width: 124px; flex: none; }
-.askwords { flex: 1; min-width: 0; text-align: center; }
-#askText { font-size: 30px; font-weight: 800; color: var(--gold); white-space: nowrap; }
-#askHint { font-size: 20px; line-height: 1.2; }
-.hud.asking #actions, .hud.asking #raiser, .hud.asking .hands-hint, .hud.asking .hands-label { display: none; }
-.hud.hands.asking #pot { top: 446px; }   /* the pot stays in view above the question */
-#sayIt:placeholder-shown { caret-color: transparent; }   /* empty, it reads as a button */
+#askText, #awayTime { font-size: 25px; font-weight: 800; color: var(--gold); }
+#ask.broke #askText { font-size: 21px; line-height: 24px; white-space: pre-line; }
+#ask.broke button { width: 170px; font-size: 22px; }
+#ask.free button { width: 188px; font-size: 22px; white-space: nowrap; }
+#returnButton { white-space: nowrap; }
+#home #returnButton { padding: 0 20px 0 66px; font-size: 28px; }
+#saying p { font-size: 22px; }
+#saying .askwords { border-color: transparent; background: none; }
+#bar #backButton, #backButton { width: 220px; }
+.hud.asking #row, .hud.away #row, .hud.saying #row,
+.hud.asking .hands-hint, .hud.away .hands-hint, .hud.saying .hands-hint,
+.hud.asking .hands-label, .hud.away .hands-label, .hud.saying .hands-label,
+.hud.away #timer, .hud.champion #pot, .hud.champion .hands-label { display: none; }
 
 #ear {
   position: absolute; right: 4px; top: 4px; z-index: 6; display: flex; align-items: center; gap: 6px;
@@ -254,3 +444,13 @@ h2 { font-size: 36px; }
 #ear[data-state="hearing"] i, #ear[data-state="teaching"] i { background: var(--gold); }
 #ear[data-state="muted"] { opacity: .55; }
 #ear[data-state="muted"] i { background: var(--walnut); }
+
+/* ---------- the end of a tournament: in the lower part of the screen ---------- */
+#champ {
+  position: absolute; left: 176px; right: 176px; top: 436px; z-index: 3; padding: 4px 4px 8px; text-align: center;
+  border: 2px solid var(--brass); border-radius: 16px; background: rgba(12, 8, 5, .94);
+}
+#champ h3 { color: var(--gold); font: 700 24px/30px Georgia, 'Times New Roman', serif; }
+#champ ul { list-style: none; font-size: 18px; line-height: 23px; }
+#champ ul.two { columns: 2; column-gap: 4px; font-size: 16px; line-height: 21px; }
+#champ li.me { color: var(--gold); font-weight: 800; }

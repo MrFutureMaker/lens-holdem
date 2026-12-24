@@ -13,13 +13,15 @@
 //    rigid "column" that breaks back into loose chips when it is hit, tipped, knocked or partly picked up;
 //  * resting bodies keep creeping, so a calm, supported body is frozen (made static) until something reaches it.
 
+import { TABLE as SHAPE, tableOutline as shapeOutline, BUTTON_SCALE } from './tableshape.js';
+
+// the table is the drawn one (js/tableshape.js): a long oval, the felt inside a padded rail
 export const TABLE = {
-  top: 0.75, halfX: 0.80, halfZ: 0.68, rail: 0.09,   // scene.js: TOP, HALF_X, HALF_Z, RAIL
-  cornerX: 0.37, cornerZ: 0.29, round: 0.13,         // scene.js: outline()
-  railInset: 0.083, railHeight: 0.034                // where the felt ends and how high the cushion stands
+  top: SHAPE.top, halfX: SHAPE.a, halfZ: SHAPE.b, rail: SHAPE.rail,
+  railInset: SHAPE.rail + 0.004, railHeight: SHAPE.railHeight         // where the felt ends and how high the cushion stands
 };
-export const CHIP = { r: 0.026, h: 0.0092, mass: 0.011 };                    // cards.js: CHIP_R, CHIP_H
-export const BUTTON = { r: 0.026 * 1.55, h: 0.0092 * 1.8, mass: 0.03 };      // the dealer button
+export const CHIP = { r: 0.027, h: 0.0094, mass: 0.009 };                     // chipstacks.js: CHIP_R, CHIP_H
+export const BUTTON = { r: 0.027 * BUTTON_SCALE, h: 0.0094 * 1.6, mass: 0.03 };   // the dealer button, as it is drawn
 export const CARD = { w: 0.118, h: 0.166, t: 0.002, mass: 0.0018 };          // cards.js: CARD_W, CARD_H
 
 const S = 100;               // Bullet works in centimetres: it is poor with very small objects
@@ -30,27 +32,9 @@ const DYNAMIC = 0, FROZEN = 1, KINEMATIC = 2;
 
 // ------------------------------------------------------------------ small maths
 
+/** Points round the table edge, pulled in by `inset`; `steps` sets how many (6: 56 points). */
 export function tableOutline(t = TABLE, inset = 0, steps = 6) {
-  const { halfX: X, halfZ: Z, cornerX: cx, cornerZ: cz, round } = t;
-  const corners = [[-cx, -Z], [cx, -Z], [X, -cz], [X, cz], [cx, Z], [-cx, Z], [-X, cz], [-X, -cz]];
-  const pts = [];
-  corners.forEach((c, i) => {
-    const toward = q => {
-      const dx = q[0] - c[0], dz = q[1] - c[1], l = Math.hypot(dx, dz), d = Math.min(round, l / 2);
-      return [c[0] + dx / l * d, c[1] + dz / l * d];
-    };
-    const a = toward(corners[(i + 7) % 8]), b = toward(corners[(i + 1) % 8]);
-    for (let k = 0; k <= steps; k++) {
-      const s = k / steps, u = 1 - s;
-      pts.push([u * u * a[0] + 2 * u * s * c[0] + s * s * b[0], u * u * a[1] + 2 * u * s * c[1] + s * s * b[1]]);
-    }
-  });
-  if (!inset) return pts;
-  return pts.map((p, i) => {
-    const a = pts[(i + pts.length - 1) % pts.length], b = pts[(i + 1) % pts.length];
-    const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1;
-    return [p[0] - dz / l * inset, p[1] + dx / l * inset];
-  });
+  return shapeOutline(inset, 8 * (steps + 1));
 }
 
 function inside(poly, x, z) {
@@ -1140,7 +1124,7 @@ function makeWorld(A, options) {
         const spin = rec.type === 'chips' && rec.items.length > 1 ? 0.25 : 2;
         const v = rec.body.getLinearVelocity();
         setVelocity(rec,
-          [v.x() + (rand() - 0.5) * 6 * f, v.y() + 45 * f, v.z() + (rand() - 0.5) * 6 * f],
+          [v.x() + (rand() - 0.5) * 6 * f, v.y() + 50 * f, v.z() + (rand() - 0.5) * 6 * f],   // cm/s up
           [(rand() - 0.5) * spin * f, (rand() - 0.5) * spin * f, (rand() - 0.5) * spin * f]);
         rec.speed = 0.45 * f;
         rec.ema = 0.3;
@@ -1571,13 +1555,18 @@ export function createStage(p) {
       for (const [key, st] of cards) {
         const { position: at, quaternion } = st.body, mucked = !listed.has(key), look = mucked ? st.look : listed.get(key).pose;
         cardList.push({ x: at.x, y: at.y, z: at.z, q: quaternion, face: look.face,
-          s: mucked ? Math.min(look.s ?? 1, 0.62) : look.s, bend: mucked ? 0 : look.bend, dim: mucked ? 0.75 : look.dim });
+          s: mucked ? Math.min(look.s ?? 1, 0.62) : look.s, bend: mucked ? 0 : look.bend, dim: mucked ? 0.75 : look.dim,
+          glow: mucked ? 0 : look.glow,
+          wear: mucked ? undefined : look.wear });                  // your own two: their claw marks and bow
       }
       for (const pile of piles.values()) {
-        for (const c of pile.chips) {
+        const still = i => pile.chips[i] && pile.chips[i].body.asleep && gap(pile.chips[i].body.position, pile.slots[i]) < 0.008;
+        pile.chips.forEach((c, i) => {
           const { position: at, quaternion } = c.body;
-          chipList.push({ x: at.x, y: at.y + (pile.raise || 0), z: at.z, q: quaternion, row: c.row, button: !!pile.button });
-        }
+          // under another chip, both lying where they belong: only its edge can be seen
+          const buried = pile.slots[i]?.top === false && still(i) && still(i + 1);
+          chipList.push({ x: at.x, y: at.y + (pile.raise || 0), z: at.z, q: quaternion, row: c.row, button: !!pile.button, buried });
+        });
       }
       listed.clear();
     },

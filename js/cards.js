@@ -16,7 +16,7 @@ function canvasTexture(w, h, draw) {
   draw(cv.getContext('2d'));
   const t = new THREE.CanvasTexture(cv);
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
+  t.anisotropy = 8;
   return t;
 }
 
@@ -111,11 +111,13 @@ function cardGeometry() {
 // Where the curl starts, as a share of the card's length from the far edge.
 const CURL_FROM = 0.3;
 
-// All cards on the table. draw() takes [{x,y,z,yaw,tilt,flip,s,face,dim}], face = cardIndex or -1.
+const GOLD_EDGE = 0.011;                            // the gold band of a winning card, in metres of card
+
+// All cards on the table. draw() takes [{x,y,z,yaw,tilt,flip,s,face,dim,glow}], face = cardIndex or -1.
 // A card in the hands may give q (a quaternion, instead of yaw/tilt/flip) and bend: the angle, in radians,
 // that its top edge is curled back through (towards the card's own back).
-export function createCards(max = 40) {
-  const atlas = canvasTexture(CW * COLS, CH * ROWS, g => {
+export function createCards(max = 40, { map } = {}) {        // map: another set's pictures, to share them
+  const atlas = map || canvasTexture(CW * COLS, CH * ROWS, g => {
     for (let s = 0; s < 4; s++) for (let r = 2; r <= 14; r++) {
       g.save(); g.translate((r - 2) * CW, s * CH);
       g.beginPath(); g.rect(0, 0, CW, CH); g.clip();
@@ -129,10 +131,12 @@ export function createCards(max = 40) {
   geo.setAttribute('aCell', cell);
   const bend = new THREE.InstancedBufferAttribute(new Float32Array(max), 1);
   geo.setAttribute('aBend', bend);
+  const glow = new THREE.InstancedBufferAttribute(new Float32Array(max), 1);     // 1: a winning card, edged in gold
+  geo.setAttribute('aGlow', glow);
   const mat = new THREE.MeshBasicMaterial({ map: atlas, color: 0xf4efe4 });
   mat.onBeforeCompile = sh => {
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float isBack;\nattribute vec2 aCell;\nattribute float aBend;')
+      .replace('#include <common>', '#include <common>\nattribute float isBack;\nattribute vec2 aCell;\nattribute float aBend;\nattribute float aGlow;\nvarying vec3 vEdge;')
       // the far part lies flat; past CURL_FROM the card follows a circle, so it keeps its length
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         float along = position.y / ${CARD_H} + 0.5;
@@ -145,7 +149,18 @@ export function createCards(max = 40) {
         }`)
       .replace('#include <uv_vertex>', `#include <uv_vertex>
         vec2 cardCell = isBack > 0.5 ? vec2(0.0, 4.0) : aCell;
-        vMapUv = vec2((cardCell.x + uv.x) / ${COLS}.0, 1.0 - (cardCell.y + 1.0 - uv.y) / ${ROWS}.0);`);
+        vMapUv = vec2((cardCell.x + uv.x) / ${COLS}.0, 1.0 - (cardCell.y + 1.0 - uv.y) / ${ROWS}.0);
+        vEdge = vec3(uv, aGlow);`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vEdge;')
+      // a band of bright gold round a winning card, and a dark hair inside it so it reads against the ivory
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        if (vEdge.z > 0.5) {
+          float in_x = min(vEdge.x, 1.0 - vEdge.x) * ${CARD_W}, in_y = min(vEdge.y, 1.0 - vEdge.y) * ${CARD_H};
+          float deep = min(in_x, in_y);
+          if (deep < ${GOLD_EDGE}) diffuseColor.rgb = vec3(1.0, 0.56, 0.05);
+          else if (deep < ${GOLD_EDGE} * 1.35) diffuseColor.rgb = vec3(0.16, 0.08, 0.0);
+        }`);
   };
   mat.customProgramCacheKey = () => 'lens-cards';
   const mesh = new THREE.InstancedMesh(geo, mat, max);
@@ -177,6 +192,7 @@ export function createCards(max = 40) {
           q.multiply(qa.setFromAxisAngle(Y, c.flip || 0));
         }
         bend.setX(i, c.bend || 0);
+        glow.setX(i, c.glow ? 1 : 0);
         sc.setScalar(c.s === undefined ? 1 : c.s);
         mesh.setMatrixAt(i, m.compose(p, q, sc));
         const f = c.face;
@@ -188,6 +204,7 @@ export function createCards(max = 40) {
       mesh.instanceColor.needsUpdate = true;
       cell.needsUpdate = true;
       bend.needsUpdate = true;
+      glow.needsUpdate = true;
     }
   };
 }

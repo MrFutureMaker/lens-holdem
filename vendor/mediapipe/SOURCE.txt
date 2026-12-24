@@ -1,0 +1,2 @@
+MediaPipe Tasks Vision 1.5.0 (@mediapipe/tasks-vision, Apache-2.0, Google) and hand_landmarker.task (float16) from storage.googleapis.com/mediapipe-models.
+Scanned in ~/games/library as mediapipe-hand-tracking-clean.

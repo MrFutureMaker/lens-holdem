@@ -2,6 +2,7 @@
 // buildAvatar(avatar) -> {group, play(action), update(dt), dispose()}   (SPEC.md, "js/avatar.js")
 // A code-built puppet is 5 draw calls: head, face (moving bits), torso, arms, paw shadows.
 import * as THREE from 'three';
+import { VIEW } from './tableshape.js';
 import { HEADS, OUTFITS, HATS, GLASSES, TINTS, cleanAvatar } from '../shared/catalog.js';
 
 const { Vector3: V3, Color, Matrix4, Matrix3, Quaternion, Euler, BufferGeometry, BufferAttribute } = THREE;
@@ -10,8 +11,8 @@ const TAU = Math.PI * 2;
 const TZ = -0.15;              // torso centre, behind the table edge
 const NECK_Y = 0.30;
 const HEAD_SCALE = 1.14;       // code-built heads are a touch oversized, like real puppets
-const STEP = 1 / 14;           // stop-motion pose rate
-const VIEWER = new V3(0, 1.40, 1.25);
+const STEP = 1 / 30;           // posed afresh every picture, so nothing moves in jumps
+const VIEWER = new V3(...VIEW.eye);
 const ON_RAIL = 0.064;         // wrist height of a paw resting on the table's rail
 const BRASS = '#d8a94e', IVORY = '#ece3cc', DARK = '#2b2226', MOUTH = '#6a2226';
 
@@ -191,8 +192,8 @@ function cached(key, make) {
 const DYE = {
   knit: ['#d6c7a2', '#a8946c', '#eee2c2', '#9f8a62', '#8b764f', '#dccda8', '#f3e8ca'],
   baker: ['#c4673a', '#8e4524', '#e08c58', '#8a4222', '#763619', '#cc7244', '#ea9864'],
-  velvet: ['#7a2038', 'rgba(190,80,100,.34)', 'rgba(35,4,14,.38)', 'rgba(225,140,150,.16)'],
-  plum: ['#7a478c', 'rgba(184,140,205,.36)', 'rgba(32,10,44,.36)', 'rgba(214,180,232,.17)'],
+  velvet: ['#a2324e', 'rgba(214,100,122,.34)', 'rgba(60,8,24,.3)', 'rgba(240,160,170,.18)'],
+  plum: ['#9a60ae', 'rgba(204,160,225,.36)', 'rgba(52,20,66,.3)', 'rgba(230,198,246,.18)'],
   duster: ['#9a7248', 'rgba(205,170,120,.4)', 'rgba(70,45,25,.35)', 'rgba(70,42,22,.45)', '#e2c692'],
   olive: ['#75843a', 'rgba(170,188,104,.42)', 'rgba(40,52,14,.35)', 'rgba(40,50,16,.45)', '#ddd89e'],
 };
@@ -242,8 +243,8 @@ function drawCloth(g, style) {
     for (let y = 0; y < H; y += 6) line('rgba(120,100,70,.12)', 1.5, [[0, y], [W, y]]);
   } else if (outfit === 'plaid') {
     fill('#b4252f');
-    for (let x = 0; x < W; x += 64) { g.fillStyle = 'rgba(30,12,14,.62)'; g.fillRect(x, 0, 30, H); }
-    for (let y = 0; y < H; y += 64) { g.fillStyle = 'rgba(30,12,14,.62)'; g.fillRect(0, y, W, 30); }
+    for (let x = 0; x < W; x += 64) { g.fillStyle = 'rgba(62,26,28,.56)'; g.fillRect(x, 0, 30, H); }
+    for (let y = 0; y < H; y += 64) { g.fillStyle = 'rgba(62,26,28,.56)'; g.fillRect(0, y, W, 30); }
     for (let x = 46; x < W; x += 64) line('rgba(232,200,140,.55)', 2.5, [[x, 0], [x, H]]);
     for (let y = 46; y < H; y += 64) line('rgba(232,200,140,.55)', 2.5, [[0, y], [W, y]]);
     for (let k = -H; k < W; k += 5) line('rgba(0,0,0,.14)', 1.2, [[k, 0], [k + H, H]]);
@@ -280,10 +281,10 @@ function drawCloth(g, style) {
     for (let x = 30; x < W; x += 128) line(dye[4], 3, [[x, 0], [x, H]]);
     g.setLineDash([]);
   } else {
-    fill('#3a5186');
+    fill('#5a7ac0');
     for (let k = -H; k < W; k += 11) {
-      line('rgba(150,175,225,.17)', 3.5, [[k, 0], [k + H, H]]);
-      line('rgba(10,18,44,.18)', 3.5, [[k + 5, 0], [k + 5 + H, H]]);
+      line('rgba(185,208,250,.2)', 3.5, [[k, 0], [k + H, H]]);
+      line('rgba(24,36,76,.16)', 3.5, [[k + 5, 0], [k + 5 + H, H]]);
     }
   }
 }
@@ -369,6 +370,12 @@ function feltMaterial(params, napStrength = 1) {
           float halo = edge * edge * edge * side * (0.2 + 1.7 * nap);
           outgoingLight += (diffuseColor.rgb * vec3(1.45, 0.98, 0.56) + vec3(0.07, 0.03, 0.008)) * halo;
           outgoingLight += diffuseColor.rgb * 0.08;
+          // cloth and fur only (not the glossy eyes and buttons): nothing near black, which a see-through lens
+          // would not show at all, and a warm edge all round
+          if (dot(vRest, vRest) > 0.0) {
+            float dark = 1.0 - smoothstep(0.0, 0.11, dot(outgoingLight, vec3(0.3, 0.59, 0.11)));
+            outgoingLight += vec3(0.032, 0.022, 0.015) * dark + vec3(0.11, 0.062, 0.024) * edge * edge;
+          }
         }
         #include <opaque_fragment>`);
   };
@@ -388,6 +395,11 @@ const atlasMaterial = (key, tex) => material(key, () => feltMaterial(
   key.startsWith('outfit:') ? 0.6 : 1));
 
 // ---------- geometry ----------
+
+// How finely the shapes below are cut (1 = in full). Far seats are built with less: at 600 pixels nobody can tell,
+// and it saves about half the triangles. Set by buildAvatar before it builds, which it does without waiting.
+let detail = 1;
+const cuts = (n, least) => Math.min(n, Math.max(least, Math.round(n * detail)));
 
 function geometry(pos, uv, col, index) {
   const g = new BufferGeometry();
@@ -420,6 +432,7 @@ const colorOf = c => c instanceof Color ? c : new Color(c);
 
 /** A sheet over surf(s,t) -> {x,y,z}; s runs left to right and t top to bottom as seen from outside. */
 function sheet(surf, nu, nv, color, uvOf) {
+  nu = cuts(nu, 6); nv = cuts(nv, 3);
   const pos = [], uv = [], col = [], index = [];
   const fn = typeof color === 'function' ? color : null, flat = fn ? null : colorOf(color);
   for (let j = 0; j <= nv; j++) {
@@ -465,7 +478,7 @@ function part(g, color) {
 
 /** Ellipsoid. o: {w, h (segments), rot: [x,y,z]} */
 function ball(color, x, y, z, rx, ry = rx, rz = rx, o = {}) {
-  const g = new THREE.SphereGeometry(1, o.w || 10, o.h || 7);
+  const g = new THREE.SphereGeometry(1, cuts(o.w || 10, 6), cuts(o.h || 7, 4));
   g.scale(rx, ry, rz);
   if (o.rot) g.applyMatrix4(new Matrix4().makeRotationFromEuler(new Euler(...o.rot)));
   g.translate(x, y, z);
@@ -475,7 +488,7 @@ function ball(color, x, y, z, rx, ry = rx, rz = rx, o = {}) {
 /** Cone from a base point towards a tip point. */
 function spike(color, from, to, radius, seg = 7, flat = 1) {
   const a = new V3(...from), d = new V3(...to).sub(a), len = d.length();
-  const g = new THREE.ConeGeometry(radius, len, seg, 1);
+  const g = new THREE.ConeGeometry(radius, len, cuts(seg, 4), 1);
   g.scale(1, 1, flat);
   g.translate(0, len / 2, 0);
   g.applyQuaternion(new Quaternion().setFromUnitVectors(new V3(0, 1, 0), d.normalize()));
@@ -485,6 +498,7 @@ function spike(color, from, to, radius, seg = 7, flat = 1) {
 
 /** Rounded tube through points; radius is a number or f(t). */
 function tube(color, points, radius, seg = 6, rings = 10) {
+  seg = cuts(seg, 3); rings = cuts(rings, 4);
   const curve = new THREE.CatmullRomCurve3(points.map(p => new V3(...p)));
   const rad = typeof radius === 'function' ? radius : () => radius;
   const pos = [], uv = [], col = [], index = [], c = colorOf(color);
@@ -524,7 +538,7 @@ const stitch = (color, [cx, cy, cz], [rx, ry, rz], points, r) => tube(color, poi
 
 /** Solid of revolution; profile is [[r, y], ...] from the bottom centre, out, up and back in. */
 function lathe(color, profile, seg = 24, deform) {
-  const g = new THREE.LatheGeometry(profile.map(p => new THREE.Vector2(...p)), seg);
+  const g = new THREE.LatheGeometry(profile.map(p => new THREE.Vector2(...p)), cuts(seg, 10));
   if (deform) {
     const p = g.attributes.position, v = new V3();
     for (let i = 0; i < p.count; i++) {
@@ -538,7 +552,7 @@ function lathe(color, profile, seg = 24, deform) {
 }
 
 function torus(color, R, r, x, y, z, o = {}) {
-  const g = new THREE.TorusGeometry(R, r, o.seg || 5, o.around || 18, o.arc || TAU);
+  const g = new THREE.TorusGeometry(R, r, cuts(o.seg || 5, 3), cuts(o.around || 18, 8), o.arc || TAU);
   if (o.rot) g.applyMatrix4(new Matrix4().makeRotationFromEuler(new Euler(...o.rot)));
   if (o.scale) g.scale(...o.scale);
   g.translate(x, y, z);
@@ -761,6 +775,7 @@ const HEAD = {
     for (let i = 0; i < bend.count; i++) bend.setZ(i, bend.getZ(i) + bend.getX(i) ** 2 * 1.1);
     const antler = weldNormals(part(ex, '#dcb985'));
     antler.applyMatrix4(new Matrix4().makeRotationFromEuler(new Euler(-0.12, 0, 0.2)));
+    antler.scale(0.88, 0.88, 0.88);                      // a little smaller: at full size a tip brushed the name plate beside chair 3 (overlap-lab sway())
     antler.translate(0.098, 0.285, -0.03);
     const stem = tube('#c29a66', [[0.045, 0.262, -0.01], [0.07, 0.292, -0.025], [0.112, 0.29, -0.03]], t => 0.022 - t * 0.006, 7, 6);
     k.rig('antler', [0, 0.27, -0.02], mirrored(antler), mirrored(stem), antler, stem);
@@ -1066,17 +1081,18 @@ const HAT = {
 
 /** Glasses around the given eyes; origin of the result is the head's origin. */
 function glassesGeoms(kind, eye, side) {
-  const { x, y, r } = eye, z = eye.z + r * 1.36, R = Math.max(r * 1.18, 0.027);
+  // close against the eyes, so that they sit on the nose and do not float before the face as two loose rings
+  const { x, y, r } = eye, z = eye.z + r * 1.12, R = Math.max(r * 1.18, 0.027);
   const out = [];
   const temples = (color, thick) => {
     for (const s of [-1, 1]) out.push(tube(color, [[s * (x + R), y, z], [s * (side + 0.004), y + 0.008, z - 0.05], [s * (side + 0.002), y + 0.006, z - 0.13]], thick, 4, 8));
   };
-  const bridge = color => out.push(tube(color, [[-(x - R), y + R * 0.2, z], [0, y + R * 0.55, z + 0.006], [x - R, y + R * 0.2, z]], 0.0035, 4, 6));
+  const bridge = color => out.push(tube(color, [[-(x - R), y + R * 0.2, z], [0, y + R * 0.55, z + 0.006], [x - R, y + R * 0.2, z]], 0.0058, 4, 6));
   if (kind === 'round') {
-    for (const s of [-1, 1]) out.push(torus('#e8bc5c', R, 0.0042, s * x, y, z, { around: 20 }),
+    for (const s of [-1, 1]) out.push(torus('#c28e3c', R, 0.0056, s * x, y, z, { around: 20 }),
       torus('#fff6dc', R * 0.72, 0.0014, s * x, y, z + 0.002, { rot: [0, 0, 1.9], arc: 0.9, around: 8, seg: 4 }));
-    bridge('#e8bc5c');
-    temples('#e8bc5c', 0.0032);
+    bridge('#c28e3c');
+    temples('#c28e3c', 0.0062);                           // thick enough to be seen: they tie the rims to the head
   } else if (kind === 'shades') {
     for (const s of [-1, 1]) {
       const w = R * 1.12;
@@ -1085,7 +1101,7 @@ function glassesGeoms(kind, eye, side) {
         ball('#f4dcae', s * x - w * 0.3, y + R * 0.3, z + 0.006, w * 0.32, R * 0.09, 0.002, { w: 8, h: 4, rot: [0, 0, 0.6] }));
     }
     bridge('#b0702a');
-    temples('#b0702a', 0.005);
+    temples('#b0702a', 0.0066);
   } else if (kind === 'monocle') {
     out.push(torus('#efc25e', R * 1.06, 0.0058, x, y, z, { around: 26, seg: 6 }),
       torus('#fff6dc', R * 0.76, 0.0016, x, y, z + 0.002, { rot: [0, 0, 1.9], arc: 0.9, around: 8, seg: 4 }),
@@ -1300,8 +1316,8 @@ const CLOTHES = {
   },
   duster: { cuff: '#6e4c2e', trim: ridingCoat('#6e4a2a', '#e2c692') },
   peacoat: {
-    cuff: '#2c406e', trim: () => {
-      const g = [ribbedCollar('#e8dcc0', 0.064, 0.022, 0.293, 18), ...lapels('#2a3c68', 0.288, 0.13, 0.045, 0.08, '#93a8d8')];
+    cuff: '#4a66a4', trim: () => {
+      const g = [ribbedCollar('#e8dcc0', 0.064, 0.022, 0.293, 18), ...lapels('#47629f', 0.288, 0.13, 0.045, 0.08, '#b4c8f0')];
       for (const y of [0.155, 0.1, 0.045]) for (const s of [-1, 1]) g.push(...button(BRASS, s * 0.052, y, 0.0145));
       return g;
     },
@@ -1331,34 +1347,35 @@ class Arms {
   constructor(outfit, paws, mat, sleeveOnly) {
     const style = CLOTHES[outfit], cuff = new Color(style.cuff);
     const elbow = style.elbow && new Color(style.elbow), white = new Color('#ffffff');
+    const seg = this.seg = cuts(SEG, 6);
     const sleeves = [-1, 1].map(side => {
       const pos = [], uv = [], col = [], index = [];
       SLEEVE_T.forEach((t, j) => {
-        for (let i = 0; i <= SEG; i++) {
+        for (let i = 0; i <= seg; i++) {
           pos.push(0, 0, 0);
           const isCuff = j >= 10;
-          const isElbow = elbow && j >= 4 && j <= 6 && (i <= 2 || i >= SEG - 2);
+          const isElbow = elbow && j >= 4 && j <= 6 && (i <= 2 || i >= seg - 2);
           const plain = isCuff || isElbow;
-          if (sleeveOnly) uv.push(i / SEG, 1 - t);
-          else if (plain) uv.push((SWATCH.x + i / SEG * SWATCH.w) / 512, 1 - (SWATCH.y + t * SWATCH.h) / 512);
-          else uv.push(i / SEG * 0.34 + (side > 0 ? 0.5 : 0), 1 - (0.01 + t * 0.36));
+          if (sleeveOnly) uv.push(i / seg, 1 - t);
+          else if (plain) uv.push((SWATCH.x + i / seg * SWATCH.w) / 512, 1 - (SWATCH.y + t * SWATCH.h) / 512);
+          else uv.push(i / seg * 0.34 + (side > 0 ? 0.5 : 0), 1 - (0.01 + t * 0.36));
           const c = isCuff ? (sleeveOnly ? white : cuff) : isElbow && !sleeveOnly ? elbow : white;
           // the inner side of each arm sits in the shadow of the chest
-          const under = 1 - 0.32 * Math.max(0, -Math.cos(i / SEG * TAU));   // i = 0 faces outwards
+          const under = 1 - 0.32 * Math.max(0, -Math.cos(i / seg * TAU));   // i = 0 faces outwards
           col.push(c.r * under, c.g * under, c.b * under);
         }
       });
       for (let j = 0; j < SLEEVE_T.length - 1; j++) {
-        for (let i = 0; i < SEG; i++) {
-          const a = j * (SEG + 1) + i, b = a + SEG + 1;
+        for (let i = 0; i < seg; i++) {
+          const a = j * (seg + 1) + i, b = a + seg + 1;
           index.push(a, a + 1, b, b, a + 1, b + 1);
         }
       }
       const g = geometry(pos, uv, col, index);
       g.setAttribute('normal', new BufferAttribute(new Float32Array(pos.length), 3));
       // the nap is pinned to a straight hanging sleeve, so it does not crawl as the arm bends
-      g.setAttribute('rest', new BufferAttribute(new Float32Array(SLEEVE_T.flatMap((t, j) => Array.from({ length: SEG + 1 }, (_, i) =>
-        [side * 0.2 + Math.cos(i / SEG * TAU) * SLEEVE_R[j], -t * 0.45, Math.sin(i / SEG * TAU) * SLEEVE_R[j]]).flat())), 3));
+      g.setAttribute('rest', new BufferAttribute(new Float32Array(SLEEVE_T.flatMap((t, j) => Array.from({ length: seg + 1 }, (_, i) =>
+        [side * 0.2 + Math.cos(i / seg * TAU) * SLEEVE_R[j], -t * 0.45, Math.sin(i / seg * TAU) * SLEEVE_R[j]]).flat())), 3));
       return g;
     });
     this.sleeveVerts = sleeves[0].attributes.position.count;
@@ -1387,8 +1404,8 @@ class Arms {
       c.getTangent(clamp(u, 0.001, 0.999), t);
       n.addScaledVector(t, -n.dot(t)).normalize();
       b.crossVectors(t, n);
-      for (let i = 0; i <= SEG; i++, o += 3) {
-        const a = i / SEG * TAU, cs = Math.cos(a), sn = Math.sin(a);
+      for (let i = 0; i <= this.seg; i++, o += 3) {
+        const a = i / this.seg * TAU, cs = Math.cos(a), sn = Math.sin(a);
         const nx = n.x * cs + b.x * sn, ny = n.y * cs + b.y * sn, nz = n.z * cs + b.z * sn;
         pos[o] = p.x + nx * r; pos[o + 1] = p.y + ny * r; pos[o + 2] = p.z + nz * r;
         nrm[o] = nx; nrm[o + 1] = ny; nrm[o + 2] = nz;
@@ -1645,6 +1662,9 @@ const ACTIONS = {
   }],
   win: [3.1, (p, k, t, c) => WIN[c.head](p, k, t, c)],
   lose: [3.1, (p, k, t, c) => LOSE[c.head](p, k, t, c)],
+  // a yes or a no from another player, when their head is only heard about now and then (js/scene.js gesture)
+  nod: [1.1, (p, k) => { p.hrx += Math.sin(k * TAU * 2.5) * 0.22 * env(k, 0.15, 0.75); }],
+  shake: [1.2, (p, k) => { p.hry += Math.sin(k * TAU * 2.5) * 0.4 * env(k, 0.15, 0.75); }],
   emote: [2.4, (p, k, t, c) => {
     const e = env(k, 0.2, 0.78);
     paw(p, 'R', [0.265 + wave(t, 2) * 0.035, 0.33, TZ + 0.19, -1.5, 0, wave(t, 2) * 0.45], e);
@@ -1779,7 +1799,7 @@ class Spring {
 
 // ---------- the avatar ----------
 
-export async function buildAvatar(avatar) {
+export async function buildAvatar(avatar, { detail: fine = 1 } = {}) {
   const a = cleanAvatar(avatar);
   const headName = HEADS[a.head], outfit = OUTFITS[a.outfit], hat = HATS[a.hat], glasses = GLASSES[a.glasses];
   const tintHex = TINTS[a.tint], tint = new Color(tintHex);
@@ -1788,6 +1808,7 @@ export async function buildAvatar(avatar) {
   const [headGlb, torsoGlb, pawGlb, hatGlb] = await Promise.all([
     loadGlb(headArt?.file), loadGlb(outfitArt?.file), loadGlb(art?.paw?.file), loadGlb(art?.hats?.[hat]?.file)]);
   const sleeveCloth = torsoGlb ? await loadCloth(outfitArt?.sleeve) : null;
+  detail = fine;                                          // nothing below waits, so no other build can change it
 
   const group = new THREE.Group(), body = new THREE.Group(), head = new THREE.Group();
   group.name = 'avatar:' + headName;
@@ -1847,6 +1868,7 @@ export async function buildAvatar(avatar) {
       const holder = new THREE.Group(), model = instance(pawGlb, color);
       model.scale.x *= side;
       holder.add(model);
+      holder.name = 'paw';
       group.add(holder);
       return holder;
     });
@@ -1858,8 +1880,10 @@ export async function buildAvatar(avatar) {
     ? material('sleeve:' + outfit, () => feltMaterial({ map: sleeveCloth, vertexColors: true }))
     : cloth;
   const arms = new Arms(style, codePaws, armMat, armMat !== cloth);
+  arms.mesh.name = 'arms';
   group.add(own(arms.mesh));
   const shadow = own(shadowMesh());
+  shadow.name = 'shadow';
   group.add(shadow);
 
   // --- motion ---
@@ -1954,109 +1978,10 @@ export async function buildAvatar(avatar) {
 }
 
 // ---------- your own paws ----------
-// Seen from your chair: two paws and their sleeves, coming up from just below your eyes. js/hands.js
-// says where they are each frame. They are the same shape and colour as the paws of your puppet.
+// The finished hand model (js/pawrig.js): a paw in your animal's fur with a short sleeve in your puppet's clothes.
+// js/hands.js says where they are each frame; the lesson's see-through paw is built the same way.
 
-const SHOULDERS = [new V3(-0.33, 0.78, 1.14), new V3(0.33, 0.78, 1.14)];  // left, right: just out of sight
-const HAND_SIZE = 1.12;
-
-/** Bend a paw's toes under, as when it takes hold of something. curl 0 = open, 1 = closed. thumb: its side, -1 or 1. */
-function curlPaw(pos, nrm, outPos, outNrm, curl, thumb) {
-  const KNUCKLE = 0.042, REACH = 0.075;
-  for (let i = 0; i < pos.length; i += 3) {
-    let x = pos[i], y = pos[i + 1], z = pos[i + 2];
-    let ny = nrm[i + 1], nz = nrm[i + 2];
-    const t = clamp((z - KNUCKLE) / REACH);
-    if (t > 0) {
-      const a = curl * 1.55 * t, c = Math.cos(a), s = Math.sin(a), d = z - KNUCKLE;
-      [y, z] = [y * c - d * s, KNUCKLE + y * s + d * c];
-      [ny, nz] = [ny * c - nz * s, ny * s + nz * c];
-      x *= 1 - 0.14 * curl * t;
-    }
-    if (x * thumb > 0.028) { x -= thumb * curl * 0.012; y -= curl * 0.01; }
-    outPos[i] = x * HAND_SIZE; outPos[i + 1] = y * HAND_SIZE; outPos[i + 2] = z * HAND_SIZE;
-    outNrm[i] = nrm[i]; outNrm[i + 1] = ny; outNrm[i + 2] = nz;
-  }
-}
-
-/** -> {group, set(k, wrist, rot, curl), dispose()} with k 0 left, 1 right; wrist and rot in world space. */
-export async function buildHand(avatar) {
-  const a = cleanAvatar(avatar);
-  const headName = HEADS[a.head], outfit = OUTFITS[a.outfit], tint = new Color(TINTS[a.tint]);
-  const art = await manifest();
-  const headArt = art?.heads?.[headName], outfitArt = art?.outfits?.[outfit];
-  const pawGlb = await loadGlb(art?.paw?.file);
-  const sleeveCloth = pawGlb ? await loadCloth(outfitArt?.sleeve) : null;
-
-  // the head's recipe also says what its paws look like; the head itself is thrown away
-  const kitty = kit(false, tint);
-  const spec = HEAD[headName](kitty);
-  kitty.solid.forEach(g => g.dispose());
-  kitty.rigs.forEach(r => r.geoms.forEach(g => g.dispose()));
-
-  const group = new THREE.Group();
-  group.name = 'your-paws';
-  const style = styleOf(headName, outfit);                 // your sleeves match your puppet's clothes
-  const cloth = atlasMaterial('outfit:' + style, outfitTexture(style));
-  let codePaws = null, models = null;
-  if (pawGlb) {
-    const color = '#' + new Color(headArt?.paw || spec.paw[1]).multiply(tint).getHexString();
-    models = [0, 1].map(k => {
-      const holder = new THREE.Group(), model = instance(pawGlb, color), parts = [];
-      if (k) model.scale.x = -1;
-      model.updateMatrixWorld(true);
-      model.traverse(o => {
-        if (!o.isMesh) return;
-        const g = o.geometry.clone().applyMatrix4(o.matrixWorld);
-        if (k) flip(g);
-        const mesh = new THREE.Mesh(g, o.material);
-        mesh.frustumCulled = false;
-        holder.add(mesh);
-        parts.push({ g, pos: Float32Array.from(g.attributes.position.array), nrm: Float32Array.from(g.attributes.normal.array) });
-      });
-      group.add(holder);
-      return { holder, parts, curl: -1 };
-    });
-  } else {
-    const right = pawGeoms(spec.paw[0], headArt?.paw || spec.paw[1], tint);
-    codePaws = [right, mirrored(right)];          // turned to face away from you, each thumb points inwards
-  }
-  const armMat = sleeveCloth && !codePaws
-    ? material('sleeve:' + outfit, () => feltMaterial({ map: sleeveCloth, vertexColors: true }))
-    : cloth;
-  const arms = new Arms(style, codePaws, armMat, armMat !== cloth);
-  arms.mesh.frustumCulled = false;
-  group.add(arms.mesh);
-  const base = codePaws && arms.paws.map(p => ({ pos: p.pos.slice(), nrm: p.nrm.slice(), curl: -1 }));
-
-  return {
-    group,
-    set(k, wrist, rot, curl) {
-      const thumb = k ? 1 : -1;
-      const c = Math.round(clamp(curl) * 40) / 40;
-      if (base && base[k].curl !== c) {
-        base[k].curl = c;
-        curlPaw(base[k].pos, base[k].nrm, arms.paws[k].pos, arms.paws[k].nrm, c, thumb);
-      }
-      arms.set(k, SHOULDERS[k], wrist, rot);
-      if (models) {
-        const m = models[k];
-        m.holder.position.copy(wrist);
-        m.holder.rotation.copy(rot);
-        if (m.curl !== c) {
-          m.curl = c;
-          for (const part of m.parts) {
-            const { position, normal } = part.g.attributes;
-            curlPaw(part.pos, part.nrm, position.array, normal.array, c, thumb);
-            position.needsUpdate = normal.needsUpdate = true;
-          }
-        }
-      }
-    },
-    dispose() {
-      group.removeFromParent();
-      arms.geometry.dispose();
-      models?.forEach(m => m.parts.forEach(part => part.g.dispose()));
-    },
-  };
+/** -> {group, rig, set(k, wrist, rot, curl, pose), hide(k), dispose()} with k 0 left, 1 right; in world space. */
+export async function buildHand(avatar, options) {
+  return (await import('./pawrig.js')).buildPawHand(avatar, options);
 }

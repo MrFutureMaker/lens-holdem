@@ -8,8 +8,8 @@ export const HANDS_PER_LEVEL = 8;
 export const TOURNAMENT_LEVELS = [[10, 0], [15, 0], [25, 50], [50, 100], [75, 150], [100, 200], [150, 300], [200, 400], [300, 600], [500, 1000]]
   .map(([small, ante]) => ({ small, big: small * 2, ante }));
 // The level of hand number `hand` (1 is the first). An entry of `blinds` is a small blind or {small, big, ante}.
-export function levelAt(blinds, hand) {
-  const i = Math.max(0, Math.min(Math.floor((hand - 1) / HANDS_PER_LEVEL), blinds.length - 1));
+export function levelAt(blinds, hand, perLevel = HANDS_PER_LEVEL) {
+  const i = Math.max(0, Math.min(Math.floor((hand - 1) / perLevel), blinds.length - 1));
   const b = blinds[i];
   return { n: i + 1, ante: 0, ...(typeof b === 'number' ? { small: b, big: b * 2 } : b) };
 }
@@ -73,10 +73,10 @@ export function handName(score) {
   return score[0] === 8 && score[1] === 14 ? 'Royal flush' : HAND_NAMES[score[0]];
 }
 
-export function createGame(names, stack, rand, blinds) {
+export function createGame(names, stack, rand, blinds, perLevel = HANDS_PER_LEVEL) {
   return {
     rand: rand || Math.random,
-    blinds: blinds || LEVELS.slice(),
+    blinds: blinds || LEVELS.slice(), perLevel,
     players: names.map(n => ({ name: n, chips: stack, cards: [], bet: 0, total: 0, folded: false, allIn: false, acted: false, last: '' })),
     dealer: -1, board: [], deck: [], burned: [], street: 'idle', turn: -1, toCall: 0, minRaise: 0, big: 20, small: 10, hands: 0, result: null,
     level: 1, anteSize: 0, ante: 0, aggressor: -1, runout: false, refund: null
@@ -100,11 +100,14 @@ function put(p, amount) {
   if (p.chips === 0) p.allIn = true;
 }
 
+// Who is dealt in: somebody with chips who is not sitting out (a cash table sets `sitting`; no cards, no blinds).
+const plays = p => p.chips > 0 && !p.sitting;
+
 // Dead button (TDA 34 and 36): the big blind moves on by one player every hand. The small blind is where the big
 // blind was and the button where the small blind was, even if that chair is empty now. Heads-up the button posts
 // the small blind.
 function moveButton(g) {
-  const has = p => p.chips > 0;
+  const has = plays;
   const headsUp = g.players.filter(has).length === 2;
   let small;
   if (!(g.bb >= 0)) { // the first hand
@@ -125,16 +128,15 @@ function moveButton(g) {
 export const dealOrder = g => g.players.map((p, i) => (g.dealer + 1 + i) % g.players.length).filter(s => g.players[s].dealt);
 
 export function startHand(g, rand = g.rand || Math.random) {
-  const alive = g.players.filter(p => p.chips > 0);
-  if (alive.length < 2) return false;
+  if (g.players.filter(plays).length < 2) return false;
   g.hands++;
-  const level = levelAt(g.blinds, g.hands);
+  const level = levelAt(g.blinds, g.hands, g.perLevel);
   g.level = level.n; g.small = level.small; g.big = level.big; g.anteSize = level.ante;
   g.deck = deck(rand); g.burned = []; g.board = []; g.result = null; g.street = 'preflop';
   g.ante = 0; g.aggressor = -1; g.runout = false; g.refund = null;
   g.players.forEach(p => {
     p.cards = []; p.bet = 0; p.total = 0; p.acted = false; p.actedAt = 0; p.last = ''; p.tabled = false; p.mucked = false;
-    p.folded = p.chips <= 0; p.allIn = false; p.dealt = !p.folded;
+    p.folded = !plays(p); p.allIn = false; p.dealt = !p.folded;
     p.start = p.chips; // what they began the hand with, less any ante: ranks players who bust together
     if (p.dealt) newRecord(p);
   });
@@ -419,6 +421,8 @@ function record(g, p, need, raised, first) {
   const r = p.read, did = p.did;
   if (!r || !did) return;
   if (g.street === 'preflop') {
+    // Paid a lot without raising: whoever does that has something, however loose they are otherwise.
+    if (!p.folded && !raised && need >= 10 * g.big) did.bigCall = 1;
     if (!p.folded && (need || raised) && !did.play) { did.play = 1; r.plays++; }
     if (raised && !did.open) { did.open = 1; r.opens++; }
     if (raised && (p.allIn || p.bet >= 10 * g.big) && !did.shove) { did.shove = 1; r.shoves++; }
@@ -451,6 +455,7 @@ function rangeOf(q, st, big) {
     // The times before this one: one all-in alone says nothing about a habit.
     if (did.jam) top = Math.max(top, (r.jams - 1 + short * 2) / (r.firsts - 1 + 2));
   }
+  if (did.bigCall) top = Math.min(top, 0.15);
   let bluff = null; // how likely they are to bet a hand the board did nothing for
   if (did.bets) {
     const seen = clamp(((r.bets + 1.8) / (r.acts + 6) - 0.2) * 1.4, 0.05, 1);
@@ -590,7 +595,9 @@ export function botMove(g, trials, { style = {}, rand = g.rand || Math.random } 
     if (o.canRaise && eq > 0.64 && rand() < st.push) return allIn();
     const behind = foes.length - committed.length;
     const fear = st.fear - (jammed ? 0.02 : 0); // nothing more can be lost later in the hand
-    return top || eq >= Math.min(0.58, price * st.margin + fear + 0.02 * behind) ? CALL : FOLD;
+    // Loose callers are loose for ordinary bets; nobody puts a deep stack in with any little thing.
+    const margin = o.need > 30 * g.big ? Math.max(st.margin, 1) : st.margin;
+    return top || eq >= Math.min(0.58, price * margin + fear + 0.02 * behind) ? CALL : FOLD;
   }
 
   const board = g.board.map(cardCode);

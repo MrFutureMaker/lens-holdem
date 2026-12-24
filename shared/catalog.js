@@ -5,7 +5,7 @@ export const OUTFITS = ['knit', 'plaid', 'velvet', 'corduroy', 'duster', 'peacoa
 export const HATS = ['none', 'flatcap', 'captain', 'cowboy', 'beanie', 'tophat'];
 export const GLASSES = ['none', 'round', 'shades', 'monocle'];
 export const TINTS = ['#ffffff', '#e9c9a8', '#c8d4c0', '#d9c2c2', '#bfc4cf']; // multiplied on head+paw colour
-export const EMOTES = ['Nice hand', 'Ha! Mine', 'Tick tock', 'Good game'];
+export const EMOTES = ['Nice hand', 'I win!', 'Hurry up!', 'Good game'];
 
 // Anything that is not a number in range becomes a number in range (input may come from a stranger).
 const index = (v, list) => Number.isFinite(v) ? Math.max(0, Math.min(list.length - 1, Math.trunc(v))) : 0;

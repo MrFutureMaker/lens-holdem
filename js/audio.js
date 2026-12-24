@@ -22,6 +22,11 @@ const DUCKED = 0.25;          // how loud the puppets stay while the dealer spea
 let ctx = null;
 let master = null;
 let enabled = true;
+// The owner's rule (2026-12-24): only the sounds of the table itself (cards, chips). No voices, from the puppets
+// or the dealer, and no room sound, ever. These two switches are the only way back; the files are not published.
+const VOICES = false;
+const ROOM = false;
+let talking = VOICES;   // the puppets and the dealer may speak; card and chip sounds are apart from this
 let wantRoom = false;
 let room = null;        // the running room loop
 let busy = false;       // the voice queue is being played
@@ -57,7 +62,7 @@ async function speak() {
   while (queue.length) {
     const { path, asked } = queue.shift();
     const buffer = await load(path);
-    if (!buffer || !enabled || document.hidden || performance.now() - asked > STALE_MS) continue;
+    if (!buffer || !enabled || !talking || document.hidden || performance.now() - asked > STALE_MS) continue;
     await new Promise(done => {
       voice = start(buffer, chatter);
       voice.onended = done;
@@ -101,7 +106,7 @@ async function announce() {
   while (calls.length) {
     const { clips, asked } = calls.shift();
     const buffers = await Promise.all(clips.map(clip => load(`dealer/${clip}.mp3`)));
-    if (!buffers[0] || !enabled || document.hidden || performance.now() - asked > CALL_STALE_MS) continue;
+    if (!buffers[0] || !enabled || !talking || document.hidden || performance.now() - asked > CALL_STALE_MS) continue;
     const said = buffers.every(Boolean) ? buffers : [buffers[0]]; // half a number is worse than none
     duck(true);
     await new Promise(done => {
@@ -158,6 +163,14 @@ function startRoom() {
   };
 }
 
+// Stops whoever is speaking and forgets what was waiting to be said.
+function hush() {
+  queue.length = 0;
+  voice?.stop();
+  calls.length = 0;
+  mouth.forEach(source => source.stop());
+}
+
 function syncRoom() {
   const on = !!ctx && enabled && wantRoom;
   if (on && !room) room = startRoom();
@@ -188,13 +201,14 @@ export const audio = {
   setEnabled(on) {
     enabled = !!on;
     if (master) master.gain.value = enabled ? 1 : 0;
-    if (!enabled) {
-      queue.length = 0;
-      voice?.stop();
-      calls.length = 0;
-      mouth.forEach(source => source.stop());
-    }
+    if (!enabled) hush();
     syncRoom();
+  },
+
+  // Voices only: the characters and the dealer. Sounds of cards, chips and the room stay.
+  setVoices(on) {
+    talking = VOICES && !!on;
+    if (!talking) hush();
   },
 
   play(name) {
@@ -207,7 +221,7 @@ export const audio = {
 
   say(headIndex, line) {
     const head = HEADS[headIndex];
-    if (!ctx || !enabled || document.hidden || !head || !LINES.includes(line)) return;
+    if (!ctx || !enabled || !talking || document.hidden || !head || !LINES.includes(line)) return;
     queue.push({ path: `voice/${head}-${line}.mp3`, asked: performance.now() });
     if (queue.length > WAITING) queue.shift();
     speak().catch(() => { busy = false; });
@@ -216,20 +230,20 @@ export const audio = {
   // key: one of CALLS; the game's hand names work too ("Two pair"). amount: said after it, if given.
   dealer(key, amount) {
     const name = String(key).toLowerCase().replace(/[^a-z]/g, '');
-    if (!ctx || !enabled || document.hidden || !CALLS.includes(name)) return;
+    if (!ctx || !enabled || !talking || document.hidden || !CALLS.includes(name)) return;
     calls.push({ clips: [name, ...numberClips(amount)], asked: performance.now() });
     if (calls.length > CALLS_WAITING) calls.shift();
     announce().catch(() => { announcing = false; mouth.length = 0; duck(false); });
   },
 
   ambient(on) {
-    wantRoom = !!on;
+    wantRoom = ROOM && !!on;
     syncRoom();
   },
 
   // Is the dealer or a puppet talking right now? The microphone does not listen then, since the dealer says
   // the very words it waits for ("Check", "Fold"). The room loop and the small effects do not count.
   speaking() {
-    return !!ctx && enabled && !document.hidden && (mouth.length > 0 || voice !== null);
+    return !!ctx && enabled && talking && !document.hidden && (mouth.length > 0 || voice !== null);
   }
 };

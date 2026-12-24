@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=600, height=600, initial-scale=1.0, user-scalable=no">
+<!-- the page may only talk to itself, to the game's own server, and to a test server on this computer: the hand
+     tracker's makers cannot be sent usage figures even if js/handtrack.js failed to stop them -->
+<meta http-equiv="Content-Security-Policy" content="connect-src 'self' blob: data: https://fyhvfejlnznczwstxpgq.supabase.co wss://fyhvfejlnznczwstxpgq.supabase.co http://localhost:* http://127.0.0.1:*">
 <meta name="description" content="3D Texas Hold'em with friends or computer players. Play chips only.">
 <meta name="mrbd-web-app-capable" content="yes">
 <meta name="application-name" content="Lens Hold'em">
@@ -10,10 +13,12 @@
 <link rel="icon" href="icon.png" sizes="96x96">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="css/ui-theme.css">
+<link rel="stylesheet" href="css/tutorial.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/addons/"}}</script>
 </head>
 <body>
-  <div id="boot" style="position:fixed;inset:0;z-index:99;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;color:#fff;font:bold 34px sans-serif;pointer-events:none"><div>Lens Hold'em</div><div id="bootmsg" style="font-size:26px">Loading, build 5.1</div></div>
+  <div id="boot" style="position:fixed;inset:0;z-index:99;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;color:#fff;font:bold 34px sans-serif;pointer-events:none"><div>Lens Hold'em</div><div id="bootmsg" style="font-size:26px">Loading, build 6</div></div>
   <div id="booterr" style="position:fixed;left:0;right:0;bottom:0;z-index:100;display:none;padding:6px;text-align:center;color:#fff;background:#700;font:bold 18px sans-serif;pointer-events:none"></div>
   <script>
   (function () {
@@ -30,7 +35,7 @@
     };
     addEventListener('error', function (e) { var t = e.target; show('Error: ' + (e.message || (t && t.src ? 'could not load ' + t.src.split('/').pop() : 'load failed'))); }, true);
     addEventListener('unhandledrejection', function (e) { show('Error: ' + ((e.reason && e.reason.message) || e.reason)); });
-    setTimeout(function () { if (!window.booted && msg.textContent.indexOf('Loading') === 0) msg.textContent = 'Still loading, build 5.1'; }, 8000);
+    setTimeout(function () { if (!window.booted && msg.textContent.indexOf('Loading') === 0) msg.textContent = 'Still loading, build 6'; }, 8000);
   })();
   </script>
   <canvas id="gl" width="600" height="600" class="hidden"></canvas>
@@ -39,11 +44,12 @@
     <h1>Lens Hold'em</h1>
     <button data-do="return" id="returnButton" class="hidden">Return to table</button>
     <button data-do="quick">Play online</button>
-    <button data-do="friends">Friends</button>
     <button data-do="practice">Practice</button>
-    <button data-do="avatar">My avatar</button>
+    <button data-do="friends">Friends</button>
+    <button data-do="howto">How to play</button>
     <button data-do="settings">Settings</button>
-    <p class="note" data-note>Play chips only · build 5.1</p>
+    <p class="note" data-note>Play chips only</p>
+    <p id="build">build 6</p>
   </section>
 
   <section id="friends" class="screen menu hidden">
@@ -54,9 +60,11 @@
   </section>
 
   <section id="size" class="screen menu hidden">
+    <!-- cash game or tournament: asked for practice and for your own table; play online is always cash -->
+    <button data-do="format" id="formatButton" class="hidden"></button>
     <h2>How many players?</h2>
-    <button data-do="size" data-seats="6">6 players</button>
     <button data-do="size" data-seats="9">9 players</button>
+    <button data-do="size" data-seats="6">6 players</button>
     <p class="note" data-note></p>
   </section>
 
@@ -98,44 +106,103 @@
 
   <section id="settings" class="screen menu hidden">
     <h2>Settings</h2>
-    <button data-do="controls" id="controlsButton">Controls: Hands</button>
-    <button data-do="speed" id="speedButton">Hand speed: Normal</button>
-    <button data-do="hints" id="hintsButton">Hints: On</button>
     <button data-do="sound" id="soundButton">Sound: On</button>
-    <button id="handTestButton">Hand test</button>
-    <button data-do="head" id="headButton">Head look: On</button>
-    <button data-do="recenter">Recenter view</button>
-    <button data-do="voiceScreen" id="voiceSettings">Voice: Off</button>
-    <button data-do="signals" id="signalsButton">Nod &amp; shake: On</button>
+    <button data-do="controls" id="controlsButton">Controls: Hands</button>
+    <button data-do="hand" id="handButton">Hand: Right</button>
+    <button data-do="avatar">My puppet</button>
+    <button data-do="more">More</button>
     <p class="note" data-note></p>
   </section>
 
+  <section id="more" class="screen menu hidden">
+    <h2>More</h2>
+    <button data-do="hints" id="hintsButton">Hints: On</button>
+    <button data-do="speed" id="speedButton">Hand speed: Normal</button>
+    <button data-do="handtest">Hand test</button>
+    <button data-do="realCamera" id="realCameraButton">Camera hand: Off</button>
+    <button data-do="realPhone" id="realPhoneButton">Phone hand: Off</button>
+    <button data-do="head" id="headButton">Look around: Off</button>
+    <button data-do="signals" id="signalsButton">Nod &amp; shake: On</button>
+    <button data-do="voiceScreen" id="voiceSettings">Voice control: Off</button>
+    <button data-do="recenter" id="recenterButton">Recenter view</button>
+    <p class="note" data-note></p>
+  </section>
+
+  <!-- what the glasses send while you pinch and move, for tuning on the real device -->
+  <section id="handtest" class="screen menu hidden">
+    <h2>Hand test</h2>
+    <p id="htHint"></p>
+    <canvas id="htPad" width="560" height="190" aria-label="The path of your last pinch and move"></canvas>
+    <p id="htNow"></p>
+    <p id="htCounts"></p>
+    <ol id="htLog"></ol>
+  </section>
+
   <section id="table" class="screen hud hidden">
-    <div id="pot"></div>
-    <div id="net" class="hidden">Connection lost. Trying again…</div>
     <div id="board" class="hidden"></div>
     <div id="tags"></div>
+    <!-- top left: your chips, the blinds. Top right: whose turn it is. The pot: over the shared cards
+         (scene.potSpot()). Nothing lies over a puppet. -->
+    <p id="pot"></p>
+    <!-- the amount of every bet, at its chips; the price of a call at your own betting spot; "Turn" and "River" -->
+    <div id="bets"></div>
+    <p id="price" class="hidden"></p>
+    <p id="street" class="hidden"></p>
+    <!-- your chips: a plate of your own in the top left corner, and under it what just came in or went out -->
+    <div id="purse"><p><i></i>Your chips</p><b id="purseChips"></b></div>
+    <p id="purseChange" class="hidden" aria-live="polite"></p>
+    <div id="info">
+      <p id="mineLine"><i id="myDealer" class="role hidden"></i></p>
+      <p id="level"></p>
+    </div>
     <div id="status" role="status"></div>
-    <div id="mine">
-      <div class="side left"><span id="myChips"></span><i id="myDealer" class="role hidden"></i></div>
-      <div id="hole"></div>
-      <div class="side right"><span id="myLast"></span></div>
-    </div>
+    <div id="net" class="hidden">Connection lost</div>
+    <div id="champ" class="low hidden" role="status"></div>
+    <!-- your two cards again, flat, and what they make: while you play the hand and your paw does not hold them up -->
+    <div id="hole"></div>
+    <p id="handName" class="hidden"><b id="myOdds"></b><span></span></p>
+    <!-- the end of a hand: everything else goes dark, and who won stands over the winning five -->
+    <div id="shade"></div>
+    <div id="spot" class="hidden" role="status"><p id="spotLine"></p><div id="spotCards"></div></div>
+    <p id="myLast"></p>
     <div id="timer" class="hidden"><i></i></div>
-    <div id="actions" class="row">
-      <button id="fold" data-do="fold">Fold</button>
-      <button id="call" data-do="call">Check</button>
-      <button id="raise" data-do="raise">Raise</button>
+    <!-- the bottom row: the sound switch, then whatever can be done right now -->
+    <div id="row">
+      <button id="voices" data-do="voices" aria-label="Sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="on" d="M16 9q2 3 0 6M18.500 6.500q4 5.500 0 11"/><path class="off" d="M15.500 9.500l5 5M20.500 9.500l-5 5"/></svg></button>
+      <div id="actions" class="hidden">
+        <button id="fold" data-do="fold">Fold</button>
+        <button id="call" data-do="call">Check</button>
+        <button id="raise" data-do="raise">Raise</button>
+        <button id="sayButton" data-do="sayit" class="hidden">Say it</button>
+        <button id="moreTime" data-do="time" class="hidden">More time</button>
+      </div>
+      <button id="raiseBack" data-do="raiseBack" class="hidden">Back</button>
+      <div id="raiser" class="hidden"></div>
+      <div id="waiting">
+        <button id="preFold" data-do="preFold" class="hidden">Check or fold</button>
+        <button id="preCall" data-do="preCall" class="hidden">Check</button>
+        <!-- "Who wins?": after you fold, one for each of the two or three still playing -->
+        <button id="guess0" data-do="guess" data-long="1" class="hidden"></button>
+        <button id="guess1" data-do="guess" data-long="1" class="hidden"></button>
+        <button id="guess2" data-do="guess" data-long="1" class="hidden"></button>
+        <button id="next" data-do="next" class="hidden">Skip hand</button>
+        <button id="showCards" data-do="showCards" class="hidden">Show cards</button>
+      </div>
     </div>
-    <div id="raiser" class="row hidden">
-      <div id="less" class="step">‹</div>
-      <button id="raiseSet" data-do="confirm"></button>
-      <div id="more" class="step">›</div>
+    <!-- you are sitting out -->
+    <div id="away" class="bar hidden">
+      <div class="askwords"><p id="awayTime"></p></div>
+      <button id="backButton" data-do="back">I'm back</button>
     </div>
-    <!-- a yes or no question: fold, all in, or how much to raise, asked by voice or "Say it" -->
-    <div id="ask" class="hidden" role="alertdialog" aria-labelledby="askText" aria-describedby="askHint">
+    <!-- "Say it": the glasses' writing and dictation panel, over the table -->
+    <div id="saying" class="bar hidden">
+      <input id="sayTable" type="text" placeholder="Say your move" aria-label="Say a move" autocomplete="off" maxlength="120">
+      <div class="askwords"><p>Back closes</p></div>
+    </div>
+    <!-- a yes or no question, asked before anything that cannot be taken back -->
+    <div id="ask" class="bar hidden" role="alertdialog" aria-labelledby="askText">
       <button id="askNo" data-do="askNo">No</button>
-      <div class="askwords"><p id="askText"></p><p id="askHint"></p></div>
+      <div class="askwords"><p id="askText"></p></div>
       <button id="askYes" data-do="askYes">Yes</button>
     </div>
   </section>
@@ -143,18 +210,54 @@
   <section id="menu" class="screen overlay hidden">
     <div class="panel two">
       <button data-do="resume">Resume</button>
+      <button data-do="howto">How to play</button>
       <button data-do="say">Say something</button>
-      <!-- "Say it": picking this opens the glasses' writing and dictation panel -->
-      <input id="sayIt" type="text" placeholder="Say it" aria-label="Say a move" autocomplete="off" maxlength="120">
-      <button data-do="voiceMenu" id="menuVoice">Voice: Off</button>
-      <button data-do="recenter">Recenter</button>
       <button data-do="leave">Leave table</button>
+      <button data-do="voiceMenu" id="menuVoice" class="hidden">Voice: On</button>
+      <button data-do="recenter" id="menuRecenter" class="hidden">Recenter</button>
       <p class="note" id="menuCode"></p>
     </div>
   </section>
 
+  <section id="howto" class="screen overlay hidden">
+    <div class="panel">
+      <div id="howtoCard">
+        <h2>Best 5 cards win</h2>
+        <p>Swipe to pick. Pinch to press.<br>Hold pinch, move to grab.<br>Flick up to fold.</p>
+        <button data-do="ranks">What beats what</button>
+        <button data-do="lessonAsk" id="lessonButton">Lesson</button>
+        <button data-do="gotIt">Got it</button>
+      </div>
+      <!-- the lesson takes the place of your game, so it asks first -->
+      <div id="howtoAsk" class="hidden">
+        <p>Start the lesson?<br>This game will end.</p>
+        <button data-do="lessonNo" id="lessonNo">No, keep playing</button>
+        <button data-do="lessonYes">Yes, start lesson</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- the hands, best first: a page of its own, so that it covers nothing on the table -->
+  <section id="ranks" class="screen menu hidden">
+    <h2>What beats what</h2>
+    <p id="albumLine"></p>
+    <ol>
+      <li data-kind="royal-flush"><i class="tick"></i><b>Royal flush</b><span class="example">A K Q J 10, one suit</span><span class="mine hidden"></span><em class="times"></em></li>
+      <li data-kind="straight-flush"><i class="tick"></i><b>Straight flush</b><span class="example">5 in a row, one suit</span><span class="mine hidden"></span><em class="times"></em></li>
+      <li data-kind="four-of-a-kind"><i class="tick"></i><b>Four of a kind</b><span class="example">9 9 9 9</span><span class="mine hidden"></span><em class="times"></em></li>
+      <li data-kind="full-house"><i class="tick"></i><b>Full house</b><span class="example">K K K and 4 4</span><span class="mine hidden"></span><em class="times"></em></li>
+      <li data-kind="flush"><i class="tick"></i><b>Flush</b><span class="example">5 of one suit</span><span class="mine hidden"></span><em class="times"></em></li>
+      <li data-kind="straight"><i class="tick"></i><b>Straight</b><span class="example">5 6 7 8 9</span><span class="mine hidden"></span><em class="times"></em></li>
+      <li data-kind="three-of-a-kind"><i class="tick"></i><b>Three of a kind</b><span class="example">7 7 7</span><span class="mine hidden"></span><em class="times"></em></li>
+      <li data-kind="two-pair"><i class="tick"></i><b>Two pair</b><span class="example">J J and 4 4</span><span class="mine hidden"></span><em class="times"></em></li>
+      <li data-kind="pair"><i class="tick"></i><b>Pair</b><span class="example">8 8</span><span class="mine hidden"></span><em class="times"></em></li>
+      <li data-kind="high-card"><i class="tick"></i><b>High card</b><span class="example">your best card</span><span class="mine hidden"></span><em class="times"></em></li>
+    </ol>
+    <button data-do="ranksDone">Back</button>
+  </section>
+
   <section id="emotes" class="screen overlay hidden">
-    <div class="panel" id="emoteList"></div>
+    <div class="panel two" id="emoteList"></div>
   </section>
 
   <section id="gone" class="screen overlay hidden">
@@ -174,13 +277,14 @@
       <button data-do="voiceToggle" id="voiceButton">Turn on voice</button>
       <button data-do="teach" id="teachButton">Teach my voice</button>
       <p class="note" data-note></p>
+      <button data-do="voiceDone">Back</button>
     </div>
   </section>
 
   <!-- shows whenever the microphone is on -->
   <div id="ear" class="hidden" role="img" aria-label="Microphone is on"><i></i>Mic</div>
 
-  <script src="js/handtest.js"></script>
+  <script src="assets/ui/skin.js"></script>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>

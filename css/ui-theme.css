@@ -1,0 +1,427 @@
+/* Lens Hold'em theme: walnut, brass, emerald, ivory. Load AFTER style.css.
+   On the table it is a SKIN only: it never changes a size, a place or a font size that style.css set, so the
+   no-overlap layout stays exactly as it is. Frames are border images drawn over the edges (no extra width).
+   Art is in assets/ui/ (rebuild: node assets/ui/src/build.mjs). Black is see-through on the glasses, so
+   everything is shaped by brass edges and lit leather, never by dark fills alone. */
+
+:root {
+  --ui-cream: #fbf0d6;
+  --ui-gold: #ffd77a;
+  --ui-brass: #e0b15a;
+  --ui-ink: #1c0e05;
+  --ui-cond: "Avenir Next Condensed", "Roboto Condensed", sans-serif-condensed, "Arial Narrow", system-ui, sans-serif;
+  --ui-serif: Georgia, "Noto Serif", "Times New Roman", serif;
+
+  --ui-lamp: linear-gradient(180deg, rgba(255, 228, 175, .17), rgba(255, 228, 175, 0) 46%, rgba(0, 0, 0, .30));
+  --ui-lamp-lit: linear-gradient(180deg, rgba(255, 236, 190, .25), rgba(255, 226, 160, .04) 50%, rgba(0, 0, 0, .18));
+  --ui-lamp-down: linear-gradient(180deg, rgba(0, 0, 0, .46), rgba(0, 0, 0, .16) 55%, rgba(255, 220, 160, .06));
+}
+
+body { font-family: var(--ui-cond); }
+
+/* ================================================================== buttons
+   A walnut block with brass corner caps and a stitched leather face.
+   --pad: the leather.  --f, --f-lit, --f-down: the frame in each state.  --s: its corner in the picture.
+   --w: how wide the frame is drawn. The slim frame is the default; big buttons switch to the big one below. */
+
+:where(button) { position: relative; }
+
+:is(button, #_), #sayTable {
+  border-image-source: var(--f, url("../assets/ui/frame-slim.webp"));
+  border-image-slice: var(--s, 32);
+  border-image-width: var(--w, 16px);
+  border-image-repeat: round;
+  border-color: transparent;
+  border-radius: 10px;
+  background:
+    var(--light, var(--ui-lamp)) border-box,
+    var(--pad, url("../assets/ui/pad-walnut.webp")) center / 128px 128px border-box,
+    #3a2112 border-box;
+  color: var(--ui-cream);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .55);
+}
+:is(button, #_) {
+  font-family: var(--ui-cond); font-weight: 800; letter-spacing: .4px; text-transform: uppercase;
+  text-shadow: 0 2px 0 var(--ui-ink), 0 0 5px rgba(20, 8, 0, .75);
+  transition: transform .16s cubic-bezier(.2, .8, .3, 1.2), opacity .16s;
+}
+button small { font-weight: 800; color: var(--ui-gold); font-variant-numeric: tabular-nums; }
+
+/* the big frame: menus, join code, avatar picker, voice page */
+.menu > button, .digit, #picker, #voice .panel button {
+  --f: url("../assets/ui/frame-btn.webp"); --f-lit: url("../assets/ui/frame-btn-lit.webp");
+  --f-down: url("../assets/ui/frame-btn-down.webp"); --s: 48; --w: 24px; border-radius: 13px;
+}
+
+/* the drawn icon, set into the left of the face (only where a button names one) */
+button:not(.chosen)::before {
+  content: var(--icon-is, none);
+  position: absolute; left: var(--icon-x, 9px); top: 50%; margin-top: calc(var(--icon-s, 28px) / -2);
+  width: var(--icon-s, 28px); height: var(--icon-s, 28px);
+  background: var(--icon) center / contain no-repeat;
+  filter: drop-shadow(0 2px 1px rgba(0, 0, 0, .6));
+  pointer-events: none;
+}
+
+/* ---- focused: where a pinch will land (.on is the same, put there by your paw).
+   The brass lights up, the button lifts, a warm ring breathes. ---- */
+:is(button, #_):focus, :is(button, #_).on, :is(button, #_).is-focus, #sayTable:focus {
+  --light: var(--ui-lamp-lit);
+  border-image-source: var(--f-lit, url("../assets/ui/frame-slim-lit.webp"));
+  border-color: transparent; outline: none; filter: none;
+}
+:is(button, #_):focus, :is(button, #_).on, :is(button, #_).is-focus {
+  z-index: 2; transform: scale(1.035);
+  box-shadow: 0 0 0 2px var(--ui-gold), 0 0 6px 2px rgba(255, 196, 80, .6);
+  animation: ui-settle .26s cubic-bezier(.2, .9, .3, 1.35);
+}
+:is(button, #_):focus::after, :is(button, #_).on::after, :is(button, #_).is-focus::after {
+  content: ""; position: absolute; inset: -2px; border-radius: inherit; pointer-events: none;
+  box-shadow: 0 0 0 2px var(--ui-gold), 0 0 16px 5px rgba(255, 186, 66, .55);
+  animation: ui-breathe 2.4s ease-in-out infinite;
+}
+#sayTable:focus { box-shadow: 0 0 0 3px var(--ui-gold), 0 0 14px 4px rgba(255, 186, 66, .55); }
+/* the bottom row's buttons stand a few pixels apart and can be very wide: they grow upward only, never sideways */
+#row button:is(:focus, .on) { transform: scale(1, 1.035); animation: none; }
+
+/* ---- pressed: the face sinks under your finger (skin.js adds .is-pressed, since Enter has no :active) ---- */
+:is(button, #_):active, :is(button, #_).is-pressed {
+  --light: var(--ui-lamp-down);
+  border-image-source: var(--f-down, url("../assets/ui/frame-slim-down.webp"));
+  padding-top: 4px;
+  box-shadow: 0 0 0 2px #c9953f, 0 0 6px 1px rgba(255, 176, 60, .45);
+  animation: ui-press .24s ease-out;
+}
+:is(button, #_).is-pressed::after, :is(button, #_):active::after { content: none; }
+:is(button, #_):disabled { opacity: .42; filter: saturate(.35); }
+
+@keyframes ui-settle { from { transform: scale(1); } to { transform: scale(1.035); } }
+@keyframes ui-press { 0% { transform: scale(1.035); } 40% { transform: scale(.952); } 100% { transform: scale(1); } }
+@keyframes ui-breathe { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+@keyframes ui-rise { from { opacity: 0; transform: translateY(10px) scale(.975); } to { opacity: 1; transform: none; } }
+@keyframes ui-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ui-stamp { 0% { filter: brightness(1.5); } 100% { filter: none; } }
+
+/* ================================================================== which leather, which mark */
+
+/* your turn: each action has its own leather */
+[data-do="fold"], [data-do="preFold"] { --pad: url("../assets/ui/pad-oxblood.webp"); }
+[data-do="call"], [data-do="preCall"] { --pad: url("../assets/ui/pad-emerald.webp"); }
+[data-do="call"][data-kind="allin"] { --pad: url("../assets/ui/pad-ruby.webp"); }
+[data-do="raise"], [data-do="preset"], [data-do="next"] { --pad: url("../assets/ui/pad-cognac.webp"); }
+#raiser button:last-child { --pad: url("../assets/ui/pad-ruby.webp"); }   /* All in is always the last one */
+
+/* choosing ahead: plain walnut until chosen (on your turn each move has its own leather) */
+#row #waiting [data-do="preFold"], #row #waiting [data-do="preCall"] { --pad: url("../assets/ui/pad-walnut.webp"); --w: 11px; --icon-s: 18px; }
+/* "chosen ahead": emerald, lit, ringed in gold, with the tick style.css draws */
+#row #waiting [data-do].chosen { --pad: url("../assets/ui/pad-emerald.webp"); color: var(--ui-gold); box-shadow: 0 0 0 2px var(--ui-gold), 0 0 9px 2px rgba(255, 196, 80, .7); }
+#row button.chosen {
+  --pad: url("../assets/ui/pad-emerald.webp"); border-image-source: url("../assets/ui/frame-slim-lit.webp");
+  background: var(--ui-lamp-lit) border-box, var(--pad) center / 128px 128px border-box;
+}
+
+/* marks on the bottom row only while the buttons stay roomy: none once "More time" makes it five, and none on an
+   all in (the longest words). The words shift over with text-indent, which never changes a button's width. */
+#actions:not(:has(#moreTime:not(.hidden))) > button:not([data-kind="allin"], [data-long]),
+#waiting:not(:has(> button:not(.hidden) ~ button:not(.hidden) ~ button:not(.hidden))) > button:not([data-long]) { --icon-is: ""; --icon-s: 21px; --icon-x: 7px; }
+#row #actions:not(:has(#moreTime:not(.hidden))) > button:not([data-kind="allin"], [data-long]),
+#row #waiting:not(:has(> button:not(.hidden) ~ button:not(.hidden) ~ button:not(.hidden))) > button:not(.chosen, [data-long]) { text-indent: 23px; }
+#row [data-do="fold"], #row [data-do="preFold"] { --icon: url("../assets/ui/icon-fold.svg"); }
+#row [data-do="call"], #row [data-do="preCall"] { --icon: url("../assets/ui/icon-check.svg"); }
+#row [data-do][data-kind="call"] { --icon: url("../assets/ui/icon-call.svg"); }
+#row [data-do][data-kind="allin"] { --icon: url("../assets/ui/icon-allin.svg"); }
+#row [data-do="raise"] { --icon: url("../assets/ui/icon-raise.svg"); }
+#row [data-do="next"] { --icon: url("../assets/ui/icon-play.svg"); }
+#row [data-do="showCards"] { --icon: url("../assets/ui/icon-eye.svg"); }
+#row [data-do="sayit"] { --icon: url("../assets/ui/icon-talk.svg"); }
+/* 'All in 1980', 'Call 1200': the longest words drop the capitals so they fit the narrow button */
+#row button[data-long="2"] { text-transform: none; letter-spacing: 0; }
+#voices.muted { color: #a9987a; }
+
+/* answering a question, sitting out */
+[data-do="askNo"]  { --pad: url("../assets/ui/pad-oxblood.webp"); --icon-is: ""; --icon: url("../assets/ui/icon-no.svg"); }
+[data-do="askYes"] { --pad: url("../assets/ui/pad-emerald.webp"); --icon-is: ""; --icon: url("../assets/ui/icon-yes.svg"); }
+/* "Check is free": green for the safe answer, red for giving up, and no tick or cross to read the other way */
+#ask.free [data-do="askNo"]  { --pad: url("../assets/ui/pad-emerald.webp"); --icon-is: none; }
+#ask.free [data-do="askYes"] { --pad: url("../assets/ui/pad-oxblood.webp"); --icon-is: none; }
+[data-do="raiseBack"] { --pad: url("../assets/ui/pad-walnut.webp"); }
+[data-do="back"]   { --pad: url("../assets/ui/pad-emerald.webp"); --icon-is: ""; --icon: url("../assets/ui/icon-chair.svg"); }
+
+/* menu buttons: walnut, each with its own engraved mark */
+.menu > [data-do], #voice .panel button { --icon-is: ""; --icon-x: 22px; --icon-s: 36px; }
+[data-do="return"], [data-do="rejoin"], [data-do="voiceDone"] { --icon: url("../assets/ui/icon-back.svg"); }
+[data-do="quick"]       { --icon: url("../assets/ui/icon-globe.svg"); }
+[data-do="friends"]     { --icon: url("../assets/ui/icon-friends.svg"); }
+[data-do="practice"]    { --icon: url("../assets/ui/icon-practice.svg"); }
+[data-do="avatar"]      { --icon: url("../assets/ui/icon-antlers.svg"); }
+[data-do="settings"]    { --icon: url("../assets/ui/icon-cog.svg"); }
+[data-do="more"]        { --icon: url("../assets/ui/icon-more.svg"); }
+[data-do="make"], [data-do="size"] { --icon: url("../assets/ui/icon-table.svg"); }
+[data-do="join"]        { --icon: url("../assets/ui/icon-keys.svg"); }
+[data-do="sit"], .menu > [data-do="enter"] { --icon: url("../assets/ui/icon-chair.svg"); --pad: url("../assets/ui/pad-emerald.webp"); }
+[data-do="format"]      { --icon: url("../assets/ui/icon-chips.svg"); --pad: url("../assets/ui/pad-cognac.webp"); }
+[data-do="controls"]    { --icon: url("../assets/ui/icon-paw.svg"); }
+[data-do="hand"]        { --icon: url("../assets/ui/icon-check.svg"); }
+[data-do="handtest"]    { --icon: url("../assets/ui/icon-play.svg"); }
+/* a camera and a phone, drawn like the others (ivory, ink edge) */
+[data-do="realCamera"]  { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='%23f6e8c4' stroke='%231c0e05' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpath d='M3 10h6l3-4h8l3 4h6v17H3z'/%3E%3Ccircle cx='16' cy='18' r='6' fill='%23e0b15a'/%3E%3C/g%3E%3C/svg%3E"); }
+[data-do="realPhone"]   { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='%23f6e8c4' stroke='%231c0e05' stroke-width='1.6' stroke-linejoin='round'%3E%3Crect x='8' y='2' width='16' height='28' rx='4'/%3E%3Crect x='11' y='7' width='10' height='17' fill='%23e0b15a'/%3E%3C/g%3E%3C/svg%3E"); }
+[data-do="speed"]       { --icon: url("../assets/ui/icon-gauge.svg"); }
+[data-do="hints"], .menu > [data-do="howto"] { --icon: url("../assets/ui/icon-bulb.svg"); }
+[data-do="sound"]       { --icon: url("../assets/ui/icon-bell.svg"); }
+[data-do="head"]        { --icon: url("../assets/ui/icon-eye.svg"); }
+[data-do="recenter"]    { --icon: url("../assets/ui/icon-target.svg"); }
+[data-do="voiceScreen"], [data-do="voiceToggle"], [data-do="teach"] { --icon: url("../assets/ui/icon-mic.svg"); }
+[data-do="signals"]     { --icon: url("../assets/ui/icon-nod.svg"); }
+
+/* table menu: narrow buttons, words only; the important ones keep their colour */
+[data-do="resume"], [data-do="gotIt"] { --pad: url("../assets/ui/pad-emerald.webp"); }
+[data-do="leave"] { --pad: url("../assets/ui/pad-oxblood.webp"); }
+
+/* menu button words */
+.menu > button { font-size: 30px; line-height: 1.04; letter-spacing: .7px; padding: 0 56px; }
+.menu > button small { font-size: 24px; }
+#settings > button, #more > button {
+  font-size: 22px; line-height: 1.08; letter-spacing: 0; padding: 0 10px 0 46px; --icon-x: 14px; --icon-s: 28px; white-space: nowrap;
+}
+#voice .panel button { padding: 0 56px; }
+
+/* the paws' own few buttons */
+.hands-buttons button[data-hands="check"], .hands-buttons button[data-hands="got"] { --pad: url("../assets/ui/pad-emerald.webp"); }
+.hands-buttons button[data-hands="muck"] { --pad: url("../assets/ui/pad-oxblood.webp"); }
+
+/* the narrow panels at the table: a thinner frame, so the words have room */
+.panel:not(#_) button { --w: 11px; }
+#voice .panel:not(#_) button { --w: 24px; }
+
+/* ---------- join code: walnut tumblers like a case lock ---------- */
+.digit { padding: 0; }
+.digit b { font: 800 66px/1.05 var(--ui-cond); font-variant-numeric: lining-nums tabular-nums; color: var(--ui-cream); text-shadow: 0 3px 0 var(--ui-ink); }
+.digit i { display: block; width: 34px; height: 30px; font-size: 0; background: url("../assets/ui/chevron-up.svg") center / contain no-repeat; }
+.digit i:last-child { background-image: url("../assets/ui/chevron-down.svg"); }
+
+#sayTable { font-family: var(--ui-cond); font-weight: 800; text-transform: uppercase; }
+#sayTable::placeholder { color: var(--ui-cream); }
+
+/* ================================================================== titles and words */
+#home h1 {
+  flex: none; width: 520px; height: 60px; overflow: hidden; font-size: 0;       /* the words stay, the art shows */
+  background: url("../assets/ui/logo.svg") center / contain no-repeat;
+}
+h2 { font-family: var(--ui-serif); color: #f2c96e; text-shadow: 0 1px 0 #fff0c4, 0 3px 0 #5a3410, 0 5px 8px #000; }
+.menu > h2, #avatar h2, #voice h2 { font-size: 38px; line-height: 1.15; letter-spacing: .5px; }
+.menu > h2::after, #avatar h2::after, #voice h2::after {
+  content: ""; display: block; width: 250px; height: 12px; margin: 2px auto 0;
+  background:
+    radial-gradient(circle at center, #b3202e 0 2.6px, #ffe3a1 3px 4.6px, rgba(0, 0, 0, 0) 5px),
+    linear-gradient(90deg, rgba(224, 177, 90, 0), #e0b15a 30%, #ffe3a1 50%, #e0b15a 70%, rgba(224, 177, 90, 0)) center / 100% 2px no-repeat;
+}
+h2:empty::after { display: none; }
+#htPad { border-color: transparent; border-image: url("../assets/ui/frame-btn.webp") 48 / 24px round; }
+#htHint { font-family: var(--ui-cond); }
+.note { font-family: var(--ui-cond); font-weight: 700; color: var(--ui-gold); letter-spacing: .4px; }
+.note.bad { color: #ffb4a8; }
+.menu .note { font-size: 24px; }
+.hint { font-family: var(--ui-cond); color: var(--ui-cream); }
+.menu .hint, #editor .hint { font-size: 24px; line-height: 1.22; }
+
+#bigCode {
+  font: 800 112px/1.1 var(--ui-cond); font-variant-numeric: lining-nums tabular-nums; color: var(--ui-cream); letter-spacing: 12px; padding: 0 16px 0 28px;
+  text-shadow: 0 4px 0 var(--ui-ink);
+  border: 12px solid transparent; border-radius: 13px;
+  border-image: url("../assets/ui/frame-btn.webp") 48 / 24px round;
+  background: var(--ui-lamp) border-box, url("../assets/ui/pad-walnut.webp") center / 128px border-box;
+}
+
+.screen.menu:not(.hidden), #avatar:not(.hidden) { animation: ui-fade .24s ease-out; }
+
+/* ---------- avatar editor ---------- */
+#tabs {
+  padding: 3px 12px; border-radius: 10px; font: 700 24px/1.3 var(--ui-cond); color: var(--ui-cream);
+  background: var(--ui-lamp), url("../assets/ui/pad-walnut.webp") center / 128px;
+  box-shadow: inset 0 0 0 2px #b98a3e, inset 0 0 0 3px var(--ui-ink);
+}
+#tabs span { opacity: .8; }
+#tabs span.on { color: var(--ui-gold); border-color: var(--ui-gold); opacity: 1; }
+#picker .arrow { font-size: 0; width: 40px; height: 40px; background: url("../assets/ui/chevron-left.svg") center / contain no-repeat; }
+#picker .arrow:last-child { background-image: url("../assets/ui/chevron-right.svg"); }
+#picker .value { font-size: 34px; }
+#picker .value small { font-size: 24px; margin: 0; }
+.swatch { border: 3px solid var(--ui-brass); box-shadow: 0 0 0 1px var(--ui-ink); }
+#editor .hint { background: rgba(14, 8, 3, .86); }
+
+/* ================================================================== the table: same sizes, new skin */
+
+/* ---------- name plates ---------- */
+.tag {
+  border-image: url("../assets/ui/frame-plate.webp") 28 / 12px round;
+  border-color: transparent; border-radius: 8px;
+  background:
+    linear-gradient(180deg, rgba(20, 11, 4, .46), rgba(12, 6, 2, .70)) border-box,
+    url("../assets/ui/pad-walnut.webp") center / 128px border-box;
+  font-family: var(--ui-cond); text-shadow: 0 2px 2px #000;
+  transition: opacity .25s;
+}
+.tag.turn, .tag.win {
+  border-image-source: url("../assets/ui/frame-plate-lit.webp"); border-color: transparent;
+  background:
+    linear-gradient(180deg, rgba(255, 236, 190, .14), rgba(0, 0, 0, .28)) border-box,
+    url("../assets/ui/pad-emerald.webp") center / 128px border-box;
+}
+.tag.turn { animation: ui-glow 2s ease-in-out infinite; }
+.tag.win { box-shadow: 0 0 0 1px var(--ui-gold), 0 0 12px 4px rgba(255, 186, 66, .65); }
+@keyframes ui-glow {
+  0%, 100% { box-shadow: 0 0 0 1px var(--ui-gold), 0 0 11px 4px rgba(255, 186, 66, .7); }
+  50% { box-shadow: 0 0 0 1px var(--ui-gold), 0 0 5px 1px rgba(255, 186, 66, .35); }
+}
+.ttop, .tlow { font-family: var(--ui-cond); }
+.tname { color: var(--ui-cream); }
+.tchips.did { color: #b8f0cc; }
+.tag.win .tchips.did { color: var(--ui-gold); }
+/* action tags: a small enamel plate behind what they just did */
+.tchips.did[data-act] {
+  padding: 0 6px; border-radius: 5px; color: var(--ui-cream); text-shadow: 0 1px 1px rgba(0, 0, 0, .8);
+  background: linear-gradient(180deg, var(--enamel), var(--enamel-low));
+  box-shadow: inset 0 1px 0 rgba(255, 240, 200, .5), inset 0 0 0 1px rgba(240, 200, 115, .55);
+}
+.tchips[data-act="check"], .tchips[data-act="call"] { --enamel: #2f9461; --enamel-low: #145236; }
+.tchips[data-act="raise"] { --enamel: #bd842c; --enamel-low: #76490f; }
+.tchips[data-act="allin"] { --enamel: #cf2e3b; --enamel-low: #7a121c; }
+.tchips[data-act="fold"] { --enamel: #554c42; --enamel-low: #2c2620; }
+.tag .tchips.did[data-act="wins"] {
+  --enamel: #ffe09a; --enamel-low: #d99f34; color: #2a1708; text-shadow: none;
+}
+.tchips { color: var(--ui-gold); font-variant-numeric: tabular-nums; }
+
+/* a computer player: a little robot's head (a cog reads as 'settings') */
+.tbot {
+  width: 16px; height: 16px; margin: 0; border: 0; border-radius: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='%23e8d9b4'%3E%3Ccircle cx='8' cy='1.7' r='1.7'/%3E%3Cpath d='M7.2 2h1.6v3H7.2z'/%3E%3Crect x='2' y='4' width='12' height='11.5' rx='3'/%3E%3Crect y='7.6' width='1.4' height='4.4' rx='.7'/%3E%3Crect x='14.6' y='7.6' width='1.4' height='4.4' rx='.7'/%3E%3C/g%3E%3Cg fill='%2324150c'%3E%3Ccircle cx='5.4' cy='8.6' r='1.8'/%3E%3Ccircle cx='10.6' cy='8.6' r='1.8'/%3E%3Crect x='4.8' y='11.9' width='6.4' height='1.6' rx='.8'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
+}
+.tbot::after { content: none; }
+
+/* Dealer, Small blind, Big blind: small enamel plates, the same colours as the discs on the felt */
+.role {
+  border: 1px solid #a8752c; background: linear-gradient(180deg, #fffaec, #dcc493); color: #2a1708;
+  font-family: var(--ui-cond); box-shadow: 0 1px 2px rgba(0, 0, 0, .7);
+}
+.role[data-role="SB"] { border-color: #f0c873; background: linear-gradient(180deg, #2f9461, #0f4a2e); color: #fbf0d6; }
+.role[data-role="BB"] { border-color: #ffe9b4; background: linear-gradient(180deg, #f4ce7c, #a86f24); color: #24150a; }
+
+/* shown cards on a plate */
+.tcards b { background: linear-gradient(180deg, #fffaec, #eadbb4); box-shadow: 0 1px 2px rgba(0, 0, 0, .7); font-family: var(--ui-serif); }
+
+/* what you say; connection lost */
+#myLast {
+  color: #2a1708; background: linear-gradient(180deg, #fffaec, #ead6a8);
+  box-shadow: inset 0 0 0 2px #a8752c, 0 3px 6px rgba(0, 0, 0, .55); font-family: var(--ui-cond); font-weight: 800;
+}
+#net {
+  background: var(--ui-lamp), url("../assets/ui/pad-ruby.webp") center / 128px; box-shadow: inset 0 0 0 2px var(--ui-gold);
+  font-family: var(--ui-cond); font-weight: 800; color: var(--ui-cream);
+}
+
+/* ---------- your chips: the same walnut and brass as the others' plates, lit green when you win ---------- */
+#purse {
+  border-image: url("../assets/ui/frame-plate.webp") 28 / 12px round; border-color: transparent; border-radius: 8px;
+  background:
+    linear-gradient(180deg, rgba(20, 11, 4, .46), rgba(12, 6, 2, .70)) border-box,
+    url("../assets/ui/pad-walnut.webp") center / 128px border-box;
+  font-family: var(--ui-cond); text-shadow: 0 2px 2px #000; box-shadow: 0 2px 5px rgba(0, 0, 0, .55);
+}
+#purse p, #purseChips, #purseChange { font-family: var(--ui-cond); }
+#purse p { color: var(--ui-cream); }
+#purseChips { color: var(--ui-gold); }
+#purse.win {
+  border-image-source: url("../assets/ui/frame-plate-lit.webp");
+  background: url("../assets/ui/pad-emerald.webp") center / 128px border-box;
+  box-shadow: 0 0 0 1px var(--ui-gold), 0 0 12px 4px rgba(255, 186, 66, .65);
+}
+
+/* ---------- top left: your chips, blinds.  Top right: whose turn.  Under your cards: the pot ---------- */
+#info, #status, #pot {
+  border: 0 solid transparent; border-image: url("../assets/ui/frame-plate.webp") 28 / 12px round;
+  background:
+    linear-gradient(180deg, rgba(20, 11, 4, .42), rgba(12, 6, 2, .66)) border-box,
+    url("../assets/ui/pad-walnut.webp") center / 128px border-box;
+  font-family: var(--ui-cond); text-shadow: 0 2px 2px #000; box-shadow: 0 2px 5px rgba(0, 0, 0, .55);
+}
+#status { border-image-source: url("../assets/ui/frame-plate-lit.webp"); color: var(--ui-cream); }
+#info.win {
+  background: url("../assets/ui/pad-emerald.webp") center / 128px border-box;
+  border-image-source: url("../assets/ui/frame-plate-lit.webp"); box-shadow: 0 0 12px 3px rgba(255, 186, 66, .6);
+}
+#pot, #mineLine, #level { font-family: var(--ui-cond); }
+#pot { color: var(--ui-gold); font-variant-numeric: tabular-nums; }
+.bet, #price, #street, #handName, #spotLine { font-family: var(--ui-cond); font-variant-numeric: tabular-nums; }
+#handName, #spotLine {
+  border: 0 solid transparent; border-image: url("../assets/ui/frame-plate.webp") 28 / 10px round;
+  background:
+    linear-gradient(180deg, rgba(20, 11, 4, .42), rgba(12, 6, 2, .66)) border-box,
+    url("../assets/ui/pad-walnut.webp") center / 128px border-box;
+  text-shadow: 0 2px 2px #000;
+}
+#spotLine { border-image-source: url("../assets/ui/frame-plate-lit.webp"); box-shadow: 0 0 14px 3px rgba(255, 186, 66, .4); }
+.tbar { background: linear-gradient(180deg, #ffedb0, #e2a32e); }
+#pot::before {
+  content: ""; display: inline-block; width: 15px; height: 15px; margin-right: 3px; vertical-align: -2px;
+  background: url("../assets/ui/icon-chips.svg") center / contain no-repeat;
+}
+#level { color: #e2d2b0; }
+
+/* ---------- turn timer: a brass rail ---------- */
+#timer { background: #170c05; box-shadow: 0 0 0 1px #a8752c; }
+#timer i { background: linear-gradient(180deg, #d7ad5e, #8a6126); transition: width .2s linear; }
+#timer.mine i { background: linear-gradient(180deg, #ffedb0, #e2a32e); }
+#timer.late i { background: linear-gradient(180deg, #ff7a70, #a3141f); }
+.card.slot { border: 2px solid rgba(224, 177, 90, .55); box-shadow: inset 0 0 0 4px rgba(0, 0, 0, .35); }
+
+/* ---------- paw hints ---------- */
+.hands-hint {
+  color: var(--ui-cream); font-family: var(--ui-cond); font-weight: 700;
+  background: linear-gradient(180deg, rgba(52, 30, 13, .95), rgba(22, 11, 4, .95));
+  box-shadow: inset 3px 0 0 #e0b15a, inset -3px 0 0 #e0b15a;
+}
+.hands-label, .hands-label.warn {
+  border-image: url("../assets/ui/frame-plate-lit.webp") 28 / 12px round; border-color: transparent;
+  background: var(--ui-lamp) border-box, url("../assets/ui/pad-walnut.webp") center / 128px border-box;
+  font-family: var(--ui-cond); color: var(--ui-gold); text-shadow: 0 2px 1px #000;
+}
+.hands-label.warn { background: var(--ui-lamp) border-box, url("../assets/ui/pad-ruby.webp") center / 128px border-box; color: var(--ui-cream); }
+
+/* ================================================================== panels */
+.panel, .hands-card, #champ {
+  border-color: transparent; border-radius: 16px;
+  border-image: url("../assets/ui/frame-panel.webp") 80 / 20px / 0 round;
+  background:
+    linear-gradient(180deg, rgba(6, 20, 13, .84), rgba(5, 12, 8, .93)) border-box,
+    url("../assets/ui/pad-emerald.webp") center / 128px border-box;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .7);
+}
+#voice .panel { border-image-width: 40px; }
+.hands-card, #champ { border-image-width: 16px; font-family: var(--ui-cond); color: var(--ui-cream); }
+.overlay:not(.hidden) .panel, .hands-card:not(.hidden), #champ:not(.hidden) { animation: ui-rise .24s cubic-bezier(.2, .8, .3, 1.15); }
+.hands-card p:last-child { color: var(--ui-gold); }
+#champ h3 { color: var(--ui-gold); font-family: var(--ui-serif); text-shadow: 0 2px 0 #3c2008; }
+#champ li.me { color: var(--ui-gold); }
+#goneText, #howto p { font-family: var(--ui-cond); color: var(--ui-cream); }
+#voiceWord { color: var(--ui-gold); font-family: var(--ui-serif); }
+#voiceWord small { font-family: var(--ui-cond); color: var(--ui-cream); }
+
+/* the words beside a question, sitting out, "Say it" */
+.askwords {
+  border-color: transparent; border-radius: 9px; border-image: url("../assets/ui/frame-plate.webp") 28 / 12px round;
+  background:
+    linear-gradient(180deg, rgba(8, 24, 16, .86), rgba(6, 14, 10, .94)) border-box,
+    url("../assets/ui/pad-emerald.webp") center / 128px border-box;
+  font-family: var(--ui-cond);
+}
+.bar:not(.hidden) { animation: ui-rise .22s ease-out; }
+#askText, #awayTime { font-family: var(--ui-cond); color: var(--ui-gold); }
+#saying p { color: var(--ui-cream); }
+#saying .askwords { border-image: none; background: none; box-shadow: none; }   /* words to read, not a button */
+
+#ear {
+  font-family: var(--ui-cond); font-weight: 800; color: var(--ui-cream);
+  background: linear-gradient(180deg, rgba(52, 30, 13, .95), rgba(22, 11, 4, .95)); box-shadow: 0 0 0 2px #b98a3e;
+}
